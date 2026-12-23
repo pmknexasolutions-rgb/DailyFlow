@@ -1,0 +1,40 @@
+from flask import Flask, jsonify
+from flask_cors import CORS
+
+from app.config import Config
+from app.routes.auth import auth_bp
+from app.routes.dashboard import dashboard_bp
+from app.routes.members import members_bp
+from app.routes.tasks import tasks_bp
+from app.services.firebase_service import firebase_service
+
+
+def create_app(init_firebase: bool = True, test_config: dict | None = None) -> Flask:
+    """Create and configure the DailyFlow Flask application."""
+    app = Flask(__name__)
+    app.config.from_object(Config)
+    if test_config:
+        app.config.update(test_config)
+
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": app.config["CORS_ORIGINS"]}},
+        supports_credentials=True,
+    )
+
+    if init_firebase:
+        firebase_service.initialize(
+            credentials_path=app.config.get("FIREBASE_CREDENTIALS_PATH", ""),
+            credentials_json=app.config.get("FIREBASE_CREDENTIALS_JSON", ""),
+        )
+
+    app.register_blueprint(auth_bp, url_prefix="/api/auth")
+    app.register_blueprint(tasks_bp, url_prefix="/api/tasks")
+    app.register_blueprint(members_bp, url_prefix="/api/members")
+    app.register_blueprint(dashboard_bp, url_prefix="/api/dashboard")
+
+    @app.route("/api/health", methods=["GET"])
+    def health_check():
+        return jsonify({"status": "ok", "service": "DailyFlow API"}), 200
+
+    return app

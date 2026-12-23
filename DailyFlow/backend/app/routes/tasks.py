@@ -1,0 +1,235 @@
+from flask import Blueprint, g, jsonify, request
+
+from app.middleware.auth_middleware import require_auth, require_manager
+from app.services.firebase_service import (
+    VALID_PRIORITIES,
+    VALID_STATUSES,
+    firebase_service,
+    is_admin_role,
+)
+
+tasks_bp = Blueprint("tasks", __name__)
+
+
+def _can_access_task(user: dict, task: dict) -> bool:
+    if is_admin_role(user.get("role")):
+        return True
+    return task.get("assignedTo") == user.get("uid")
+
+
+@tasks_bp.route("", methods=["POST"])
+@require_manager
+def create_task():
+    """Assign a new task to a member (manager only)."""
+    body = request.get_json(silent=True) or {}
+    title = (body.get("title") or "").strip()
+    description = (body.get("description") or "").strip()
+    assigned_to = (body.get("assignedTo") or "").strip()
+    due_date = (body.get("dueDate") or "").strip()
+    priority = (body.get("priority") or "Medium").strip()
+
+    if not title:
+        return jsonify({"error": "Task title is required"}), 400
+    if not description:
+        return jsonify({"error": "Task description is required"}), 400
+    if not assigned_to:
+        return jsonify({"error": "Assigned member is required"}), 400
+    if not due_date:
+        return jsonify({"error": "Due date is required"}), 400
+    if priority not in VALID_PRIORITIES:
+        return jsonify({"error": "Priority must be Low, Medium, or High"}), 400
+
+    member = firebase_service.get_user(assigned_to)
+    if not member:
+        return jsonify({"error": "Selected assignee is not a valid user"}), 400
+    if member.get("isActive") is False:
+        return jsonify({"error": "Selected team member is inactive"}), 400
+
+    task = firebase_service.create_task(body, manager_uid=g.current_user["uid"])
+    return jsonify({"task": task}), 201
+
+
+@tasks_bp.route("", methods=["GET"])
+@require_auth
+def list_tasks():
+    """List tasks. Managers see all (with optional filters); members see only their own."""
+    user = g.current_user
+    status = request.args.get("status") or None
+    priority = request.args.get("priority") or None
+    date_filter = request.args.get("date") or None
+    search = request.args.get("search") or None
+    overdue_only = request.args.get("overdue", "").lower() == "true"
+
+    if status and status not in VALID_STATUSES:
+        return jsonify({"error": "Invalid status filter"}), 400
+    if priority and priority not in VALID_PRIORITIES:
+        return jsonify({"error": "Invalid priority filter"}), 400
+
+    if is_admin_role(user.get("role")):
+        assigned_to = request.args.get("memberId") or None
+    else:
+        assigned_to = user.get("uid")
+
+    tasks = firebase_service.list_tasks(
+        assigned_to=assigned_to,
+        status=status,
+        priority=priority,
+        date_filter=date_filter,
+        search=search,
+        overdue_only=overdue_only,
+    )
+    return jsonify({"tasks": tasks}), 200
+
+
+@tasks_bp.route("/<task_id>", methods=["GET"])
+@require_auth
+def get_task_detail(task_id: str):
+    """Return task details along with progress history and manager feedback."""
+    task = firebase_service.get_task(task_id)
+    if not task:
+        return jsonify({"error": "Task not found"}), 404
+    if not _can_access_task(g.current_user, task):
+        return jsonify({"error": "You do not have access to this task"}), 403
+
+    updates = firebase_service.list_task_updates(task_id)
+    feedback = firebase_service.list_task_feedback(task_id)
+    return jsonify({"task": task, "updates": updates, "feedback": feedback}), 200
+
+
+@tasks_bp.route("/<task_id>", methods=["PUT"])
+@require_manager
+def update_task(task_id: str):
+    """Edit an existing task's details (manager only)."""
+    body = request.get_json(silent=True) or {}
+
+    if "priority" in body and body["priority"] not in VALID_PRIORITIES:
+        return jsonify({"error": "Priority must be Low, Medium, or High"}), 400
+    if "status" in body and body["status"] not in VALID_STATUSES:
+        return jsonify({"error": "Status must be Pending, Processing, or Completed"}), 400
+    if "progress" in body:
+        try:
+            prog = int(body["progress"])
+        except (TypeError, ValueError):
+            return jsonify({"error": "Progress must be an integer between 0 and 100"}), 400
+        if not 0 <= prog <= 100:
+            return jsonify({"error": "Progress must be between 0 and 100"}), 400
+        body["progress"] = prog
+
+    if "assignedTo" in body and body["assignedTo"]:
+        member = firebase_service.get_user(body["assignedTo"])
+        if not member:
+            return jsonify({"error": "Selected assignee is not a valid user"}), 400
+        if member.get("isActive") is False:
+            return jsonify({"error": "Selected team member is inactive"}), 400
+
+    updated = firebase_service.update_task(task_id, body)
+    if not updated:
+        return jsonify({"error": "Task not found"}), 404
+    return jsonify({"task": updated}), 200
+
+
+@tasks_bp.route("/<task_id>", methods=["DELETE"])
+@require_manager
+def delete_task(task_id: str):
+    """Delete a task and its associated updates/feedback (manager only)."""
+    deleted = firebase_service.delete_task(task_id)
+    if not deleted:
+        return jsonify({"error": "Task not found"}), 404
+    return jsonify({"message": "Task deleted successfully"}), 200
+
+
+@tasks_bp.route("/<task_id>/updates", methods=["POST"])
+@require_auth
+def submit_task_update(task_id: str):
+    """Submit a member progress update for an assigned task."""
+    task = firebase_service.get_task(task_id)
+    if not task:
+        return jsonify({"error": "Task not found"}), 404
+
+    user = g.current_user
+    if task.get("assignedTo") != user.get("uid"):
+        return jsonify({"error": "You can only update your own assigned tasks"}), 403
+
+    body = request.get_json(silent=True) or {}
+    status = (body.get("status") or "").strip()
+    explanation = (body.get("explanation") or "").strip()
+    blockers = (body.get("blockers") or "").strip()
+
+    if status not in VALID_STATUSES:
+        return jsonify({"error": "Status must be Pending, Processing, or Completed"}), 400
+
+    try:
+        progress = int(body.get("progress"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Progress must be an integer between 0 and 100"}), 400
+
+    if not 0 <= progress <= 100:
+        return jsonify({"error": "Progress must be between 0 and 100"}), 400
+    if not explanation:
+        return jsonify({"error": "Work explanation is required"}), 400
+
+    if status == "Completed" and progress < 100:
+        progress = 100
+
+    update_doc = firebase_service.add_task_update(
+        task_id=task_id,
+        member_uid=user["uid"],
+        member_name=user.get("name", ""),
+        status=status,
+        progress=progress,
+        explanation=explanation,
+        blockers=blockers,
+    )
+    updated_task = firebase_service.get_task(task_id)
+    return jsonify({"update": update_doc, "task": updated_task}), 201
+
+
+@tasks_bp.route("/<task_id>/updates", methods=["GET"])
+@require_auth
+def get_task_updates(task_id: str):
+    """Get chronological progress updates for a task."""
+    task = firebase_service.get_task(task_id)
+    if not task:
+        return jsonify({"error": "Task not found"}), 404
+    if not _can_access_task(g.current_user, task):
+        return jsonify({"error": "You do not have access to this task"}), 403
+
+    updates = firebase_service.list_task_updates(task_id)
+    return jsonify({"updates": updates}), 200
+
+
+@tasks_bp.route("/<task_id>/feedback", methods=["POST"])
+@require_manager
+def add_task_feedback(task_id: str):
+    """Add manager feedback or remarks on a task."""
+    task = firebase_service.get_task(task_id)
+    if not task:
+        return jsonify({"error": "Task not found"}), 404
+
+    body = request.get_json(silent=True) or {}
+    comment = (body.get("comment") or "").strip()
+    if not comment:
+        return jsonify({"error": "Feedback comment is required"}), 400
+
+    fb = firebase_service.add_feedback(
+        task_id=task_id,
+        manager_uid=g.current_user["uid"],
+        manager_name=g.current_user.get("name", "Manager"),
+        member_id=task["assignedTo"],
+        comment=comment,
+    )
+    return jsonify({"feedback": fb}), 201
+
+
+@tasks_bp.route("/<task_id>/feedback", methods=["GET"])
+@require_auth
+def get_task_feedback(task_id: str):
+    """Get manager feedback for a task."""
+    task = firebase_service.get_task(task_id)
+    if not task:
+        return jsonify({"error": "Task not found"}), 404
+    if not _can_access_task(g.current_user, task):
+        return jsonify({"error": "You do not have access to this task"}), 403
+
+    feedback = firebase_service.list_task_feedback(task_id)
+    return jsonify({"feedback": feedback}), 200

@@ -1,0 +1,139 @@
+from flask import Blueprint, g, jsonify, request
+
+from app.middleware.auth_middleware import require_admin, require_auth
+from app.services.firebase_service import VALID_ROLES, firebase_service, is_admin_role
+
+members_bp = Blueprint("members", __name__)
+
+
+def build_member_stats(member: dict, tasks: list[dict]) -> dict:
+    """Compute task counts, average progress, and last updated timestamp for a member."""
+    total = len(tasks)
+    pending = sum(1 for t in tasks if t.get("status") == "Pending")
+    processing = sum(1 for t in tasks if t.get("status") == "Processing")
+    completed = sum(1 for t in tasks if t.get("status") == "Completed")
+    overdue = sum(1 for t in tasks if t.get("isOverdue"))
+    overall_progress = (
+        round(sum(int(t.get("progress", 0)) for t in tasks) / total) if total else 0
+    )
+    last_updated = max((t.get("updatedAt", "") for t in tasks), default=None)
+
+    return {
+        **member,
+        "stats": {
+            "assignedTasks": total,
+            "pending": pending,
+            "processing": processing,
+            "completed": completed,
+            "overdue": overdue,
+            "overallProgress": overall_progress,
+            "lastUpdated": last_updated,
+        },
+    }
+
+
+@members_bp.route("", methods=["GET"])
+@require_admin
+def list_members():
+    """Return team members (and optionally admins) with their task progress metrics."""
+    include_admins = request.args.get("includeAdmins", "").lower() == "true"
+    members = firebase_service.list_members(include_admins=include_admins)
+    all_tasks = firebase_service.list_tasks()
+
+    tasks_by_member: dict[str, list[dict]] = {}
+    for task in all_tasks:
+        tasks_by_member.setdefault(task.get("assignedTo", ""), []).append(task)
+
+    enriched = [
+        build_member_stats(m, tasks_by_member.get(m["uid"], [])) for m in members
+    ]
+    return jsonify({"members": enriched}), 200
+
+
+@members_bp.route("", methods=["POST"])
+@require_admin
+def create_member():
+    """Create a new member or admin user in Firebase Auth and Firestore."""
+    body = request.get_json(silent=True) or {}
+    name = (body.get("name") or "").strip()
+    email = (body.get("email") or "").strip().lower()
+    password = body.get("password") or ""
+    role = (body.get("role") or "member").strip().lower()
+    is_active = bool(body.get("isActive", True))
+
+    if not name:
+        return jsonify({"error": "Name is required"}), 400
+    if not email or "@" not in email:
+        return jsonify({"error": "A valid email address is required"}), 400
+    if len(password) < 6:
+        return jsonify({"error": "Password must be at least 6 characters"}), 400
+    if role not in VALID_ROLES:
+        return jsonify({"error": "Role must be 'member' or 'admin'"}), 400
+
+    try:
+        user = firebase_service.create_user_by_admin(
+            name=name,
+            email=email,
+            password=password,
+            role=role,
+            is_active=is_active,
+        )
+    except Exception as exc:
+        return jsonify({"error": str(exc) or "Unable to create user"}), 400
+
+    return jsonify({"member": build_member_stats(user, [])}), 201
+
+
+@members_bp.route("/<member_id>", methods=["PUT"])
+@require_admin
+def update_member(member_id: str):
+    """Update an existing user's name, email, role, password, or active status."""
+    body = request.get_json(silent=True) or {}
+    current_uid = g.current_user.get("uid")
+
+    if "role" in body and body["role"] is not None:
+        next_role = str(body["role"]).strip().lower()
+        if next_role not in VALID_ROLES:
+            return jsonify({"error": "Role must be 'member' or 'admin'"}), 400
+        if member_id == current_uid and not is_admin_role(next_role):
+            return jsonify({"error": "You cannot remove your own admin role"}), 400
+
+    if "isActive" in body and body["isActive"] is False and member_id == current_uid:
+        return jsonify({"error": "You cannot deactivate your own account"}), 400
+
+    if "password" in body and body["password"]:
+        if len(str(body["password"])) < 6:
+            return jsonify({"error": "Password must be at least 6 characters"}), 400
+
+    if "email" in body and body["email"] is not None:
+        email = str(body["email"]).strip().lower()
+        if not email or "@" not in email:
+            return jsonify({"error": "A valid email address is required"}), 400
+        body["email"] = email
+
+    try:
+        updated = firebase_service.update_user_by_admin(member_id, body)
+    except Exception as exc:
+        return jsonify({"error": str(exc) or "Unable to update user"}), 400
+
+    if not updated:
+        return jsonify({"error": "User not found"}), 404
+
+    tasks = firebase_service.list_tasks(assigned_to=member_id)
+    return jsonify({"member": build_member_stats(updated, tasks)}), 200
+
+
+@members_bp.route("/<member_id>", methods=["GET"])
+@require_auth
+def get_member_detail(member_id: str):
+    """Return a single user's profile, stats, and assigned tasks."""
+    user = g.current_user
+    if not is_admin_role(user.get("role")) and user.get("uid") != member_id:
+        return jsonify({"error": "Access denied"}), 403
+
+    member = firebase_service.get_user(member_id)
+    if not member:
+        return jsonify({"error": "User not found"}), 404
+
+    tasks = firebase_service.list_tasks(assigned_to=member_id)
+    return jsonify({"member": build_member_stats(member, tasks), "tasks": tasks}), 200

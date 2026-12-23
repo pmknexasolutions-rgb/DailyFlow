@@ -1,0 +1,138 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { isAdminRole, ProtectedRoute } from "./components/ProtectedRoute";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { ManagerDashboard } from "./pages/ManagerDashboard";
+import { ManagerTasksPage } from "./pages/ManagerTasksPage";
+import { ManagerMembersPage } from "./pages/ManagerMembersPage";
+import { AdminReportsPage } from "./pages/AdminReportsPage";
+import { MemberDashboard } from "./pages/MemberDashboard";
+import { TaskDetailPage } from "./pages/TaskDetailPage";
+
+function HomeRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={isAdminRole(user.role) ? "/admin" : "/member"} replace />;
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<HomeRedirect />} />
+          <Route path="/login" element={<LoginPage initialMode="member" />} />
+          <Route path="/admin/login" element={<LoginPage initialMode="admin" />} />
+          <Route path="/manager/login" element={<LoginPage initialMode="admin" />} />
+          <Route path="/register" element={<RegisterPage />} />
+
+          {/* Admin Routes */}
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/tasks"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerTasksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/tasks/:taskId"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <TaskDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/members"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerMembersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reports"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <AdminReportsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Manager Route Aliases (backward-compatible) */}
+          <Route
+            path="/manager"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/tasks"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerTasksPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/tasks/:taskId"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <TaskDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/members"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <ManagerMembersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/manager/reports"
+            element={
+              <ProtectedRoute allowedRole="admin">
+                <AdminReportsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Member Routes */}
+          <Route
+            path="/member"
+            element={
+              <ProtectedRoute allowedRole="member">
+                <MemberDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/member/tasks/:taskId"
+            element={
+              <ProtectedRoute allowedRole="member">
+                <TaskDetailPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  );
+}

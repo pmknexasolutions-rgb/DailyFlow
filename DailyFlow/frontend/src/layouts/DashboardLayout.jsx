@@ -1,0 +1,150 @@
+import { useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import {
+  BarChart3,
+  CheckSquare,
+  LayoutDashboard,
+  ListTodo,
+  LogOut,
+  Menu,
+  Users,
+  X,
+} from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { isAdminRole } from "../components/ProtectedRoute";
+
+export function DashboardLayout({ children, title, subtitle, action }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const isAdmin = isAdminRole(user?.role);
+  const adminBase = location.pathname.startsWith("/manager") ? "/manager" : "/admin";
+
+  const navItems = isAdmin
+    ? [
+        { to: adminBase, label: "Monitoring Overview", icon: LayoutDashboard, end: true },
+        { to: `${adminBase}/tasks`, label: "Tasks & Assignment", icon: ListTodo },
+        { to: `${adminBase}/reports`, label: "Reports & Activity", icon: BarChart3 },
+        { to: `${adminBase}/members`, label: "Users & Members", icon: Users },
+      ]
+    : [{ to: "/member", label: "My Dashboard", icon: LayoutDashboard, end: true }];
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-64">
+      <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
+            <CheckSquare className="w-4 h-4" />
+          </div>
+          <div>
+            <span className="font-bold text-slate-900 tracking-tight">DailyFlow</span>
+            <span className="block text-[11px] font-medium text-indigo-600 leading-none">
+              {isAdmin ? "Admin Console" : "Member Workspace"}
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSidebarOpen(false)}
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <nav className="flex-1 p-3 space-y-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) =>
+                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? "bg-indigo-50 text-indigo-700"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                }`
+              }
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              {item.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      <div className="p-4 border-t border-slate-100">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-sm shrink-0">
+            {(user?.name || "U").slice(0, 2).toUpperCase()}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
+            <p className="text-xs text-slate-500 truncate">{user?.email}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Sign Out
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-slate-50">
+      <aside className="hidden lg:block shrink-0">{sidebarContent}</aside>
+
+      {sidebarOpen && (
+        <div className="fixed inset-0 z-40 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setSidebarOpen(false)}
+          />
+          <div className="relative z-50">{sidebarContent}</div>
+        </div>
+      )}
+
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-slate-200/80 px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
+                {title}
+              </h1>
+              {subtitle && (
+                <p className="text-xs text-slate-500 truncate hidden sm:block">{subtitle}</p>
+              )}
+            </div>
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

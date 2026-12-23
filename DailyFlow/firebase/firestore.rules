@@ -1,0 +1,71 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isManager() {
+      return isSignedIn()
+        && (userDoc().role == 'admin' || userDoc().role == 'manager')
+        && userDoc().isActive == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Users collection
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isManager();
+
+      // Public client registration can only create a 'member' account for self
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'member'
+        && request.resource.data.uid == userId;
+
+      // Members cannot elevate their own role; only manager can manage other users
+      allow update: if (isOwner(userId)
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.isActive == resource.data.isActive)
+        || isManager();
+
+      allow delete: if isManager();
+    }
+
+    // Tasks collection
+    match /tasks/{taskId} {
+      allow read: if isManager() || (isSignedIn() && resource.data.assignedTo == request.auth.uid);
+      allow create, delete: if isManager();
+      allow update: if isManager() || (
+        isSignedIn()
+        && resource.data.assignedTo == request.auth.uid
+        && request.resource.data.assignedTo == resource.data.assignedTo
+        && request.resource.data.assignedBy == resource.data.assignedBy
+        && request.resource.data.title == resource.data.title
+        && request.resource.data.dueDate == resource.data.dueDate
+        && request.resource.data.priority == resource.data.priority
+      );
+    }
+
+    // Task updates collection
+    match /task_updates/{updateId} {
+      allow read: if isManager() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.memberId == request.auth.uid
+        && get(/databases/$(database)/documents/tasks/$(request.resource.data.taskId)).data.assignedTo == request.auth.uid;
+      allow update, delete: if isManager();
+    }
+
+    // Manager feedback collection
+    match /feedback/{feedbackId} {
+      allow read: if isManager() || (isSignedIn() && resource.data.memberId == request.auth.uid);
+      allow create, update, delete: if isManager();
+    }
+  }
+}
