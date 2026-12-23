@@ -92,7 +92,7 @@ class FirebaseService:
 
     def verify_id_token(self, id_token: str) -> dict[str, Any]:
         """Verify a Firebase ID token and return its decoded claims."""
-        return self.auth.verify_id_token(id_token)
+        return self.auth.verify_id_token(id_token, check_revoked=True)
 
     # ------------------------------------------------------------------
     # Users
@@ -135,7 +135,8 @@ class FirebaseService:
         for doc in docs:
             data = doc.to_dict() or {}
             data["uid"] = doc.id
-            members.append(data)
+            if not data.get("removedAt"):
+                members.append(data)
         members.sort(key=lambda u: (0 if is_admin_role(u.get("role")) else 1, (u.get("name") or "").lower()))
         return members
 
@@ -236,6 +237,8 @@ class FirebaseService:
             "taskId": task_id,
             "title": payload["title"].strip(),
             "description": payload["description"].strip(),
+            "teamId": payload.get("teamId", ""),
+            "projectId": payload.get("projectId", ""),
             "assignedTo": payload["assignedTo"],
             "assignedToName": assignee_name,
             "assignedBy": manager_uid,
@@ -316,6 +319,7 @@ class FirebaseService:
             return None
 
         allowed_fields = {
+            "teamId", "projectId",
             "title",
             "description",
             "assignedTo",
@@ -384,16 +388,16 @@ class FirebaseService:
             "blockers": (blockers or "").strip(),
             "submittedAt": now,
         }
-        self.db.collection("task_updates").document(update_id).set(update_doc)
-
-        # Sync status and progress onto parent task
-        self.db.collection("tasks").document(task_id).update(
-            {
-                "status": status,
-                "progress": int(progress),
-                "updatedAt": now,
-            }
-        )
+        task_ref = self.db.collection("tasks").document(task_id)
+        snapshot = task_ref.get()
+        if not snapshot.exists or snapshot.to_dict()["assignedTo"] != member_uid:
+            from flask import abort
+            abort(409)
+        batch = self.db.batch()
+        batch.set(self.db.collection("task_updates").document(update_id), update_doc)
+        batch.update(task_ref, {"status":status,"progress":progress,"updatedAt":now,"lastSubmission":now},
+                     option=self.db.write_option(last_update_time=snapshot.update_time))
+        batch.commit()
         return update_doc
 
     def list_task_updates(self, task_id: str) -> list[dict[str, Any]]:

@@ -89,6 +89,10 @@ def create_member():
 def update_member(member_id: str):
     """Update an existing user's name, email, role, password, or active status."""
     body = request.get_json(silent=True) or {}
+    if "isActive" in body and type(body["isActive"]) is not bool:
+        return {"error":"Invalid active flag"},400
+    if (firebase_service.get_user(member_id) or {}).get("removedAt"):
+        return {"error":"Account archived"},409
     current_uid = g.current_user.get("uid")
 
     if "role" in body and body["role"] is not None:

@@ -15,10 +15,12 @@ import { ProgressBar } from "../components/ProgressBar";
 import { AssignTaskModal } from "../components/AssignTaskModal";
 import { UserModal } from "../components/UserModal";
 import { isAdminRole } from "../components/ProtectedRoute";
-import { membersApi } from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import api, { membersApi } from "../services/api";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 
 export function ManagerMembersPage() {
+  const {user} = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const adminBase = location.pathname.startsWith("/manager") ? "/manager" : "/admin";
@@ -39,6 +41,13 @@ export function ManagerMembersPage() {
     30000
   );
 
+  async function remove(member, permanent) {
+    if (!confirm(permanent ? "Permanently delete " + member.email + " from Firebase? This cannot be undone." : "Archive " + member.email + "? Access will be disabled and work history preserved.")) return;
+    try {
+      await api.delete("/members/" + member.uid, permanent ? {params:{permanent:true},headers:{"X-Confirm-Delete":member.uid}} : {});
+      await refresh();
+    } catch(e) { alert(e.response?.data?.error || "Could not remove account."); }
+  }
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return (users || []).filter((u) => {
@@ -214,6 +223,10 @@ export function ManagerMembersPage() {
                   </div>
                 </div>
 
+                {m.uid !== user.uid && <div className="flex gap-4 text-xs mt-4">
+                  <button onClick={()=>remove(m,false)}>Archive</button>
+                  <button className="text-rose-700" onClick={()=>remove(m,true)}>Delete permanently</button>
+                </div>}
                 <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <button

@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
+import { TeamOverview } from "./Teams";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { StatCard } from "../components/StatCard";
 import { StatusBadge } from "../components/StatusBadge";
@@ -128,6 +129,11 @@ export function MemberDashboard() {
         </button>
       }
     >
+      <TeamOverview />
+      {tasks.some(t=>t.progress<100)&&<section className="bg-white border border-slate-200 rounded-2xl p-5 mb-5">
+        <h3 className="font-semibold">Next deadlines</h3>
+        {tasks.filter(t=>t.progress<100).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,5).map(t=><a key={t.taskId} className="flex justify-between gap-3 text-sm text-indigo-700 mt-2" href={"/member/tasks/"+t.taskId}><span>{t.title}</span><time className="shrink-0">{t.isOverdue?"Overdue · ":""}{t.dueDate}</time></a>)}
+      </section>}
       {error && (
         <div className="mb-6 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
           {error}

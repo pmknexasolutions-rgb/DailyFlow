@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
-import { membersApi, tasksApi } from "../services/api";
+import api, { membersApi, tasksApi } from "../services/api";
 import { isAdminRole } from "./ProtectedRoute";
 
 export function AssignTaskModal({
@@ -9,8 +9,14 @@ export function AssignTaskModal({
   members = [],
   initialTask = null,
   defaultMemberId = "",
+  defaultProject = null,
   onSaved,
 }) {
+  const [projects, setProjects] = useState([]);
+  useEffect(() => {
+    if (isOpen) api.get("/teams").then(({data}) => setProjects(data.teams.flatMap(t =>
+      t.projects.map(p=>({...p, teamName:t.name}))))).catch(()=>setError("Could not load projects."));
+  }, [isOpen]);
   const [dbUsers, setDbUsers] = useState([]);
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [form, setForm] = useState({
@@ -55,6 +61,7 @@ export function AssignTaskModal({
     setError("");
     if (initialTask) {
       setForm({
+        projectId: initialTask.projectId || "",
         assignedTo: initialTask.assignedTo || "",
         title: initialTask.title || "",
         description: initialTask.description || "",
@@ -65,11 +72,12 @@ export function AssignTaskModal({
       });
     } else {
       setForm({
+        projectId: defaultProject?.id || "",
         assignedTo: defaultMemberId || "",
         title: "",
         description: "",
-        assignedDate: today,
-        dueDate: today,
+        assignedDate: defaultProject?.startDate || today,
+        dueDate: defaultProject?.endDate || today,
         priority: "Medium",
         instructions: "",
       });
@@ -78,8 +86,9 @@ export function AssignTaskModal({
 
   const activeUsers = useMemo(() => {
     const source = dbUsers.length > 0 ? dbUsers : members;
-    return source.filter((u) => u.isActive !== false);
-  }, [dbUsers, members]);
+    const project = projects.find(p => p.id === form.projectId);
+    return source.filter((u) => u.isActive !== false && (!form.projectId || project?.memberIds.includes(u.uid)));
+  }, [dbUsers, members, projects, form.projectId]);
 
   const teamMembers = useMemo(
     () =>
@@ -135,6 +144,13 @@ export function AssignTaskModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+          <label className="block text-sm font-medium">Team / project
+            <select className="mt-1 w-full border border-slate-200 rounded-xl p-3" value={form.projectId || ""}
+              onChange={e => setForm({...form,projectId:e.target.value,assignedTo:""})}>
+              <option value="">Individual task</option>
+              {projects.map(p=><option key={p.id} value={p.id}>{p.teamName} · {p.title}</option>)}
+            </select>
+          </label>
           {error && (
             <div className="rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-sm text-rose-700">
               {error}

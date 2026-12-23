@@ -17,6 +17,7 @@ class FakeDocSnapshot:
     def __init__(self, doc_id: str, data: dict | None):
         self.id = doc_id
         self._data = deepcopy(data) if data is not None else None
+        self.update_time = 1
         self.exists = data is not None
 
     def to_dict(self):
@@ -27,6 +28,7 @@ class FakeDocumentRef:
     def __init__(self, store: dict[str, dict], doc_id: str):
         self._store = store
         self._doc_id = doc_id
+        self.id = doc_id
 
     def get(self):
         return FakeDocSnapshot(self._doc_id, self._store.get(self._doc_id))
@@ -37,7 +39,10 @@ class FakeDocumentRef:
         else:
             self._store[self._doc_id] = deepcopy(data)
 
-    def update(self, patch: dict):
+    def create(self, data):
+        self.set(data)
+
+    def update(self, patch: dict, option=None):
         if self._doc_id not in self._store:
             raise KeyError(f"Document {self._doc_id} not found")
         self._store[self._doc_id].update(deepcopy(patch))
@@ -72,6 +77,21 @@ class FakeFirestore:
     def __init__(self):
         self.collections: dict[str, dict[str, dict]] = {}
 
+    def write_option(self, **kwargs):
+        return kwargs
+
+    def batch(self):
+        return self
+
+    def commit(self):
+        pass
+
+    def set(self, ref, data):
+        ref.set(data)
+
+    def update(self, ref, data, option=None):
+        ref.update(data)
+
     def collection(self, name: str):
         if name not in self.collections:
             self.collections[name] = {}
@@ -98,7 +118,10 @@ class FakeAuth:
     def __init__(self):
         self.users: dict[str, FakeUserRecord] = {}
 
-    def verify_id_token(self, token: str):
+    def delete_user(self, uid):
+        self.users.pop(uid)
+
+    def verify_id_token(self, token: str, check_revoked=False):
         if token not in FakeAuth.TOKENS:
             raise ValueError("Invalid token")
         return FakeAuth.TOKENS[token]

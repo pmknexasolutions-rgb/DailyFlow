@@ -1,3 +1,4 @@
+import { Teams } from "./pages/Teams";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { isAdminRole, ProtectedRoute } from "./components/ProtectedRoute";
@@ -22,6 +23,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/teams/:tid?/:pid?" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage initialMode="member" />} />
           <Route path="/admin/login" element={<LoginPage initialMode="admin" />} />

@@ -45,8 +45,9 @@ export function TaskDetailPage() {
   const [error, setError] = useState("");
 
   // Member update form state
-  const [status, setStatus] = useState("Pending");
+
   const [progress, setProgress] = useState(0);
+  const status = progress === 100 ? "Completed" : progress ? "Processing" : "Pending";
   const [explanation, setExplanation] = useState("");
   const [blockers, setBlockers] = useState("");
   const [submittingUpdate, setSubmittingUpdate] = useState(false);
@@ -65,7 +66,6 @@ export function TaskDetailPage() {
       setTask(t);
       setUpdates(res.data.updates || []);
       setFeedback(res.data.feedback || []);
-      setStatus(t.status || "Pending");
       setProgress(t.progress ?? 0);
     } catch (err) {
       setError(err?.response?.data?.error || "Unable to load task details.");
@@ -78,13 +78,8 @@ export function TaskDetailPage() {
     loadDetail();
   }, [loadDetail]);
 
-  const handleStatusChange = (nextStatus) => {
-    setStatus(nextStatus);
-    if (nextStatus === "Completed") {
-      setProgress(100);
-    } else if (nextStatus === "Pending" && progress === 100) {
-      setProgress(0);
-    }
+  const handleStatusChange = (next) => {
+    setProgress(next === "Completed" ? 100 : next === "Pending" ? 0 : progress > 0 && progress < 100 ? progress : 25);
   };
 
   const handleSubmitUpdate = async (e) => {
@@ -199,6 +194,7 @@ export function TaskDetailPage() {
                 </div>
                 <div>
                   <ProgressBar value={task.progress} />
+                  {task.projectId && <Link className="block mt-3 text-sm font-semibold text-indigo-700" to={"/teams/"+task.teamId+"/"+task.projectId}>Team, project & supporting documents →</Link>}
                 </div>
               </div>
             </div>
@@ -257,7 +253,7 @@ export function TaskDetailPage() {
                           type="range"
                           min={0}
                           max={100}
-                          step={5}
+                          step={1}
                           value={progress}
                           onChange={(e) => setProgress(Number(e.target.value))}
                           className="w-full accent-indigo-600"
@@ -269,9 +265,6 @@ export function TaskDetailPage() {
                               type="button"
                               onClick={() => {
                                 setProgress(pct);
-                                if (pct === 100) setStatus("Completed");
-                                else if (pct > 0 && status === "Pending") setStatus("Processing");
-                                else if (pct === 0) setStatus("Pending");
                               }}
                               className={`flex-1 py-1 rounded-lg text-xs font-medium border transition-colors ${
                                 progress === pct

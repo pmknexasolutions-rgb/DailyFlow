@@ -26,6 +26,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { TeamOverview } from "./Teams";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { StatCard } from "../components/StatCard";
 import { StatusBadge } from "../components/StatusBadge";
@@ -154,6 +155,7 @@ export function ManagerDashboard() {
         </div>
       }
     >
+      <TeamOverview />
       {error && (
         <div className="mb-6 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
           {error}

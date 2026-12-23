@@ -8,6 +8,13 @@ from app.services.firebase_service import (
     is_admin_role,
 )
 
+from app.routes.teams import bind_project
+
+
+def status_for(progress):
+    return "Completed" if progress == 100 else "Processing" if progress else "Pending"
+
+
 tasks_bp = Blueprint("tasks", __name__)
 
 
@@ -45,6 +52,10 @@ def create_task():
     if member.get("isActive") is False:
         return jsonify({"error": "Selected team member is inactive"}), 400
 
+    body["assignedTo"] = assigned_to
+    error = bind_project(body)
+    if error:
+        return {"error": error}, 400
     task = firebase_service.create_task(body, manager_uid=g.current_user["uid"])
     return jsonify({"task": task}), 201
 
@@ -105,12 +116,20 @@ def update_task(task_id: str):
     if "priority" in body and body["priority"] not in VALID_PRIORITIES:
         return jsonify({"error": "Priority must be Low, Medium, or High"}), 400
     if "status" in body and body["status"] not in VALID_STATUSES:
-        return jsonify({"error": "Status must be Pending, Processing, or Completed"}), 400
+        return (
+            jsonify({"error": "Status must be Pending, Processing, or Completed"}),
+            400,
+        )
     if "progress" in body:
+        if type(body["progress"]) is not int:
+            return {"error": "Provide a whole number"}, 400
         try:
             prog = int(body["progress"])
         except (TypeError, ValueError):
-            return jsonify({"error": "Progress must be an integer between 0 and 100"}), 400
+            return (
+                jsonify({"error": "Progress must be an integer between 0 and 100"}),
+                400,
+            )
         if not 0 <= prog <= 100:
             return jsonify({"error": "Progress must be between 0 and 100"}), 400
         body["progress"] = prog
@@ -122,6 +141,24 @@ def update_task(task_id: str):
         if member.get("isActive") is False:
             return jsonify({"error": "Selected team member is inactive"}), 400
 
+    old = firebase_service.get_task(task_id)
+    if not old:
+        return {"error": "Task not found"}, 404
+    if "assignedTo" in body and not body["assignedTo"]:
+        return {"error": "Choose an assignee"}, 400
+    error = bind_project(body, old)
+    if error:
+        return {"error": error}, 400
+    if "progress" in body or "status" in body:
+        body["progress"] = body.get(
+            "progress",
+            {
+                "Completed": 100,
+                "Processing": max(1, min(99, old["progress"])),
+                "Pending": 0,
+            }[body.get("status", "Pending")],
+        )
+        body["status"] = status_for(body["progress"])
     updated = firebase_service.update_task(task_id, body)
     if not updated:
         return jsonify({"error": "Task not found"}), 404
@@ -151,12 +188,9 @@ def submit_task_update(task_id: str):
         return jsonify({"error": "You can only update your own assigned tasks"}), 403
 
     body = request.get_json(silent=True) or {}
-    status = (body.get("status") or "").strip()
+
     explanation = (body.get("explanation") or "").strip()
     blockers = (body.get("blockers") or "").strip()
-
-    if status not in VALID_STATUSES:
-        return jsonify({"error": "Status must be Pending, Processing, or Completed"}), 400
 
     try:
         progress = int(body.get("progress"))
@@ -168,8 +202,11 @@ def submit_task_update(task_id: str):
     if not explanation:
         return jsonify({"error": "Work explanation is required"}), 400
 
-    if status == "Completed" and progress < 100:
-        progress = 100
+    if task.get("projectId") and bind_project({}, task):
+        return {"error": "Project assignment changed"}, 403
+    if type(body.get("progress")) is not int:
+        return {"error": "Progress must be a whole number"}, 400
+    status = status_for(progress)
 
     update_doc = firebase_service.add_task_update(
         task_id=task_id,

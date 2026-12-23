@@ -31,6 +31,8 @@ export function DashboardLayout({ children, title, subtitle, action }) {
       ]
     : [{ to: "/member", label: "My Dashboard", icon: LayoutDashboard, end: true }];
 
+  navItems.push({ to: "/teams", label: isAdmin ? "Team Management" : "My team", icon: Users });
+
   const handleLogout = async () => {
     await logout();
     navigate("/login");

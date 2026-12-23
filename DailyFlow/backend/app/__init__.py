@@ -28,6 +28,9 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
             credentials_json=app.config.get("FIREBASE_CREDENTIALS_JSON", ""),
         )
 
+    from app.routes.documents import teams
+    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
+    app.register_blueprint(teams, url_prefix="/api")
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(tasks_bp, url_prefix="/api/tasks")
     app.register_blueprint(members_bp, url_prefix="/api/members")
@@ -36,5 +39,15 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
     @app.route("/api/health", methods=["GET"])
     def health_check():
         return jsonify({"status": "ok", "service": "DailyFlow API"}), 200
+
+    from google.api_core.exceptions import FailedPrecondition
+
+    @app.errorhandler(FailedPrecondition)
+    def concurrent_change(error):
+        return jsonify(error="Record changed. Refresh before retrying."), 409
+
+    @app.errorhandler(413)
+    def too_large(error):
+        return jsonify(error="Maximum file size is 10 MB."), 413
 
     return app

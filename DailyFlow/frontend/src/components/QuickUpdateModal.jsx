@@ -7,8 +7,9 @@ import { PriorityBadge } from "./PriorityBadge";
 const PRESETS = [0, 25, 50, 75, 100];
 
 export function QuickUpdateModal({ task, isOpen, onClose, onSaved }) {
-  const [status, setStatus] = useState("Pending");
+
   const [progress, setProgress] = useState(0);
+  const status = progress === 100 ? "Completed" : progress ? "Processing" : "Pending";
   const [explanation, setExplanation] = useState("");
   const [blockers, setBlockers] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -17,7 +18,6 @@ export function QuickUpdateModal({ task, isOpen, onClose, onSaved }) {
   useEffect(() => {
     if (!isOpen || !task) return;
     setError("");
-    setStatus(task.status || "Pending");
     setProgress(task.progress ?? 0);
     setExplanation("");
     setBlockers("");
@@ -25,22 +25,12 @@ export function QuickUpdateModal({ task, isOpen, onClose, onSaved }) {
 
   if (!isOpen || !task) return null;
 
-  const handleStatusChange = (nextStatus) => {
-    setStatus(nextStatus);
-    if (nextStatus === "Completed") {
-      setProgress(100);
-    } else if (nextStatus === "Processing" && progress === 0) {
-      setProgress(25);
-    } else if (nextStatus === "Pending" && progress === 100) {
-      setProgress(0);
-    }
+  const handleStatusChange = (next) => {
+    setProgress(next === "Completed" ? 100 : next === "Pending" ? 0 : progress > 0 && progress < 100 ? progress : 25);
   };
 
   const handlePreset = (pct) => {
     setProgress(pct);
-    if (pct === 100) setStatus("Completed");
-    else if (pct > 0 && status === "Pending") setStatus("Processing");
-    else if (pct === 0) setStatus("Pending");
   };
 
   const handleSubmit = async (e) => {
@@ -144,7 +134,7 @@ export function QuickUpdateModal({ task, isOpen, onClose, onSaved }) {
               type="range"
               min={0}
               max={100}
-              step={5}
+              step={1}
               value={progress}
               onChange={(e) => handlePreset(Number(e.target.value))}
               className="w-full accent-indigo-600"
