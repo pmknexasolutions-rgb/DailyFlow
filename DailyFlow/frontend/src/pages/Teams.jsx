@@ -6,6 +6,7 @@ import {
   YAxis,
   Tooltip,
 } from "recharts";
+import { Megaphone, HardHat, Layers, Compass, Boxes, Users, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "../layouts/DashboardLayout";
@@ -41,15 +42,20 @@ function Counts({ item }) {
     </div>
   );
 }
+function TeamIcon({id}) {
+  const Icon = {marketing:Megaphone,civil:HardHat,anvek:Layers,rahul:Compass,harikrishna:Boxes}[id] || Users;
+  return <div className="flex items-center justify-between"><span className="team-icon"><Icon size={21}/></span><ArrowUpRight className="text-slate-400" size={18}/></div>
+}
 function Cards({ teams }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {teams.map((t) => (
         <Link
-          className={panel + " hover:border-indigo-400"}
+          className={panel + " team-card hover:border-indigo-400"}
           key={t.id}
           to={"/teams/" + t.id}
         >
+          <TeamIcon id={t.id}/>
           <div>
             <h3 className="font-bold text-slate-900">{t.name}</h3>
             <p className="text-sm mt-1 text-slate-500">
@@ -102,6 +108,10 @@ export function TeamOverview() {
         </div>
       )}
       <Cards teams={data.teams} />
+      {!admin && data.teams.map(t => {
+        const total = t.projects.reduce((n,p)=>n+(p.documents?.length || 0),0)
+        return total > 0 ? <Link key={t.id} to={"/teams/"+t.id} className={link+" block"}>Browse all team files ({total}) →</Link> : null
+      })}
       {admin && (
         <details className={panel}>
           <summary className="cursor-pointer font-semibold">
@@ -121,7 +131,7 @@ export function TeamOverview() {
                 <Bar
                   dataKey="progress"
                   name="Progress"
-                  fill="#4f46e5"
+                  fill="#0757b3"
                   radius={[0, 5, 5, 0]}
                 />
               </BarChart>
@@ -165,11 +175,11 @@ function People({ item, team }) {
 async function upload(pid, file, did) {
   if (
     !file ||
-    file.size > 10485760 ||
+    file.size > 5242880 ||
     !file.size ||
     !formats.split(",").some((x) => file.name.toLowerCase().endsWith(x))
   )
-    throw Error("Choose a supported file, up to 10 MB.");
+    throw Error("Choose a supported file, up to 5 MiB.");
   const body = new FormData();
   body.append("file", file);
   await api({
@@ -374,7 +384,7 @@ function Editor({ edit, data, close, save, busy }) {
         )}
         {project && (
           <label className="block text-sm">
-            Project documents · 10 MB each
+            Project documents · Shared with the whole team · 5 MiB each
             <input
               type="file"
               accept={formats}
@@ -409,9 +419,10 @@ function Documents({ project, admin, run, busy }) {
   return (
     <section className={panel}>
       <h3 className="font-bold">Project documents</h3>
+      <p className="text-xs text-slate-500">Visible to all active members of this team</p>
       {admin && (
         <label className="block text-sm">
-          Upload files · 10 MB each
+          Upload files · 5 MiB each
           <input
             className={input}
             disabled={busy}
@@ -733,9 +744,15 @@ export function Teams() {
                             <h4>{p.title}</h4>
                           )}
                           <Counts item={p} />
+                          {p.documents?.length > 0 && (
+                            <details className="min-w-0">
+                              <summary className={link + " cursor-pointer"}>Shared files ({p.documents.length})</summary>
+                              <Documents project={p} admin={admin} run={run} busy={busy} />
+                            </details>
+                          )}
                           {p.allowed && (
                             <p className="text-xs">
-                              Due {p.endDate} · {p.documents.length} files
+                              Due {p.endDate}
                             </p>
                           )}
                         </section>

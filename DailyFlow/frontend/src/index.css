@@ -7,3 +7,68 @@
     color: #0f172a;
   }
 }
+
+@theme {
+  --color-indigo-50:#edf5ff;
+  --color-indigo-100:#dcecff;
+  --color-indigo-200:#bddbff;
+  --color-indigo-300:#91c1fb;
+  --color-indigo-400:#458ce2;
+  --color-indigo-500:#176bcc;
+  --color-indigo-600:#0755ae;
+  --color-indigo-700:#05448d;
+  --color-indigo-800:#083975;
+  --color-indigo-900:#092e60;
+}
+button:not(:disabled),select {cursor:pointer}
+:focus-visible {outline:3px solid #529def;outline-offset:3px}
+.pmk{display:inline-block;overflow:hidden;width:80px;aspect-ratio:2/1;flex:none;background:white}
+.pmk img{width:132%;max-width:none;transform:translate(-12%,-18%)}
+.access{display:grid;grid-template-columns:48fr 52fr;min-height:100dvh;background:white;padding:16px}
+.brand-art{isolation:isolate;position:relative;overflow:hidden;border-radius:26px;padding:clamp(32px,5vw,92px);background:radial-gradient(ellipse at 100% 85%,#019ccf,transparent 53%),linear-gradient(148deg,#061e46,#0649a4 66%,#007dc9);color:white}
+.wordmark{font-size:27px;letter-spacing:-1.2px;font-weight:700}
+.wordmark span,.brand-art em{font-style:normal;color:#9dea77}
+.brand-art h2{position:relative;margin-top:clamp(60px,13vh,160px);font-weight:650;font-size:clamp(44px,5.25vw,100px);line-height:1.055;letter-spacing:-.057em}
+.sweep{position:absolute;inset:0;z-index:-1;pointer-events:none}
+.sweep i{position:absolute;width:130%;height:73%;top:64%;left:-37%;border-radius:50%;border:1.6px solid #73dfff88;transform:translate(calc(var(--i)*1.2%),calc(var(--i)*.74%)) rotate(calc(-14deg - var(--i)*1.08deg))}
+.sweep i:nth-child(n+27){border-color:#a0ffafaa}
+.access-panel{display:grid;place-items:center;padding:40px}
+.access-body{width:min(100%,410px);min-width:0}
+.access-logo{display:flex;align-items:center;gap:16px;margin-bottom:36px}
+.access-logo strong{display:none}
+.access-logo .pmk{width:134px}
+.access-body h1{color:#0a2448;letter-spacing:-.045em;line-height:1.12;font-size:34px;font-weight:700}
+.access-form input{height:48px;border-color:#d6dfeb;border-radius:11px;padding-left:40px}
+.access-form #password{padding-right:48px}
+.access-form button[type=submit]{min-height:48px;border-radius:11px;font-weight:600;box-shadow:0 6px 14px #07428b20;margin-top:6px}
+.access-form .grid button{min-height:40px}
+.access-form button[type=submit]:not(:disabled):hover{transform:translateY(-1px)}
+.workspace{background:#f3f7fc;color:#10294c}
+.pmk-sidebar{height:100dvh;overflow:auto}
+.pmk-sidebar nav{padding-top:26px}
+.pmk-sidebar nav a{padding-block:13px;margin-bottom:6px;border-radius:11px}
+.pmk-sidebar nav a.active{color:white;background:linear-gradient(110deg,#073977,#095bb5);box-shadow:0 4px 11px #174b891f}
+.pmk-sidebar nav a.active:after{content:"";margin-left:auto;width:7px;height:7px;background:#93e676;border-radius:50%}
+.workspace header{height:auto;min-height:76px;padding-block:12px}
+.workspace header h1{letter-spacing:-.03em;font-size:clamp(18px,1.6vw,24px);color:#10294c}
+.workspace main .bg-white.rounded-2xl{border-color:#dfe8f3;box-shadow:0 3px 12px #18375906}
+.team-card{display:block;transition:transform .2s,box-shadow .2s}
+.team-card .team-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:#095bb5;background:#e6f2ff}
+.team-card:nth-child(3n+2) .team-icon{background:#e6f8e8;color:#237b47}
+.team-card:nth-child(3n) .team-icon{background:#e3f6fa;color:#087893}
+.workspace main .team-card:hover{transform:translateY(-3px);box-shadow:0 10px 22px #0a346415;border-color:#accbf1}
+@media(max-width:800px){
+ .access{display:block;padding:0;border-top:5px solid #0755ae}
+ .brand-art{display:none}
+ .access-panel{min-height:calc(100dvh - 5px);padding:36px 22px}
+ .access-logo strong{display:block;font-size:21px;letter-spacing:-.04em;border-left:1px solid #dce3eb;padding-left:16px;color:#093573}
+ .access-logo .pmk{width:106px}
+ .access-body h1{font-size:30px}
+}
+@media(max-width:640px){
+ .workspace header{flex-wrap:wrap;gap:8px;min-height:60px}
+ .workspace header>div:last-child{max-width:100%}
+ .workspace header>div:last-child>div{flex-wrap:wrap}
+ .workspace header h1{white-space:normal}
+}
+@media(prefers-reduced-motion:reduce){.team-card,.access-form button{transition:none;transform:none!important}}

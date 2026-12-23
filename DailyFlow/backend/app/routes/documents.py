@@ -7,7 +7,8 @@ from app.routes.teams import teams, admin, roster, ref, fs, utc_now_iso
 from app.middleware.auth_middleware import require_auth
 from werkzeug.utils import secure_filename
 
-LIMIT = 10 * 1024 * 1024
+LIMIT = 5 * 1024 * 1024
+CHUNK = 768 * 1024
 
 
 def valid_file(ext, data):
@@ -52,19 +53,26 @@ def documents(pid, did=None):
     uid = g.current_user["uid"]
     if not admin() and (
         request.method != "GET"
-        or uid not in p["memberIds"]
         or not any(
             t["id"] == p["teamId"] and uid in t["memberIds"] for t in roster()["teams"]
         )
     ):
         abort(403)
     doc = ref("project_documents", did or uuid4().hex)
-    old = doc.get().to_dict() if did else None
+    snap = doc.get() if did else None
+    old = snap.to_dict() if snap else None
     if did and (not old or old["projectId"] != pid):
         abort(404)
     try:
         if request.method == "GET":
-            data = bucket().blob(old["path"]).download_as_bytes(timeout=20)
+            if "chunks" in old:
+                parts = fs.db.get_all([ref("project_file_parts", k) for k in old["chunks"]])
+                content = {part.id: part.to_dict()["data"] for part in parts if part.exists}
+                if len(content) != len(old["chunks"]):
+                    return {"error": "File changed. Refresh and try again."}, 409
+                data = b"".join(content[k] for k in old["chunks"])
+            else:
+                data = bucket().blob(old["path"]).download_as_bytes(timeout=20)
             inline = request.args.get("view") == "1" and old["ext"] in (
                 "jpg",
                 "png",
@@ -85,45 +93,50 @@ def documents(pid, did=None):
             )
             return resp
         if request.method == "DELETE":
-            try:
-                bucket().blob(old["path"]).delete(timeout=15)
-            except NotFound:
-                pass
-            doc.delete()
+            if "path" in old:
+                try:
+                    bucket().blob(old["path"]).delete(timeout=15)
+                except NotFound:
+                    pass
+            batch = fs.db.batch()
+            for k in old.get("chunks", []):
+                batch.delete(ref("project_file_parts", k))
+            batch.delete(doc, option=fs.db.write_option(last_update_time=snap.update_time))
+            batch.commit()
             return {"deleted": True}
         f = request.files.get("file")
         name = secure_filename(f.filename or "") if f else ""
         ext = name.rsplit(".", 1)[-1].lower()
         data = f.read(LIMIT + 1) if f else b""
         if "." not in name or not valid_file(ext, data):
-            return {"error": "Unsupported or invalid document. Maximum 10 MB."}, 400
-        path = f"dailyflow/projects/{pid}/{uuid4().hex}"
-        blob = bucket().blob(path)
-        blob.upload_from_string(
-            data, content_type="application/octet-stream", timeout=20
-        )
-        try:
-            doc.set(
-                dict(
-                    projectId=pid,
-                    path=path,
-                    name=name,
-                    ext=ext,
-                    size=len(data),
-                    uploadedBy=uid,
-                    uploadedAt=utc_now_iso(),
-                )
-            )
-        except Exception:
-            blob.delete()
-            raise
+            return {"error": "Unsupported or invalid document. Maximum 5 MiB."}, 400
+        # Metadata and all file parts change in one commit. File bytes are
+        # never included in dashboard polling or written to Render's filesystem.
+        batch = fs.db.batch()
+        keys = []
+        for start in range(0, len(data), CHUNK):
+            key = uuid4().hex
+            keys.append(key)
+            batch.set(ref("project_file_parts", key), {"data": data[start:start + CHUNK]})
+        metadata = dict(projectId=pid, name=name, ext=ext, size=len(data),
+                        uploadedBy=uid, uploadedAt=utc_now_iso(), chunks=keys)
         if old:
+            for key in old.get("chunks", []):
+                batch.delete(ref("project_file_parts", key))
+            if "path" in old:
+                from google.cloud.firestore import DELETE_FIELD
+                metadata["path"] = DELETE_FIELD
+            batch.update(doc, metadata, option=fs.db.write_option(last_update_time=snap.update_time))
+        else:
+            batch.set(doc, metadata)
+        batch.commit()
+        if old and "path" in old:
             try:
-                bucket().blob(old["path"]).delete()
+                bucket().blob(old["path"]).delete(timeout=15)
             except NotFound:
                 pass
+            except GoogleAPIError:
+                return {"error":"Replacement saved. Remove the previous object from Cloud Storage manually."}, 503
         return {"id": doc.id, "name": name}, 201
     except (GoogleAPIError, ValueError):
-        return {
-            "error": "Storage unavailable. Check bucket setup and service account access."
-        }, 503
+        return {"error":"File storage unavailable. Check Firebase permissions and quota."}, 503

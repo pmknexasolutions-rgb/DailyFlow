@@ -4,14 +4,14 @@
 
 1. Sign in as an existing admin. Open **Team Management**. Five default teams appear without changing the existing accounts. The first team save persists the roster in Firestore.
 2. Open each team → **Edit team**. Check suggested matches against the account emails before confirming. For missing matches, create the user under **Users & Members**, select their account in the team editor and clear the corresponding pending name. Choose a leader and save. A pending name is a reminder only. It grants no access and does not count as an active account. Leadership does not elevate the account role.
-3. Open the team → **New project**. Set dates, priority and participants. Choose optional files. The project saves before files upload. If a file fails, open the saved project to retry remaining files. Use **Assign task** in a project or select a project from the usual task form. Standalone tasks continue to work. The assigned date is the start date. Supporting files are shared at project level.
+3. Open the team → **New project**. Set dates, priority and participants. Choose optional files. The project saves before files upload. If a file fails, open the saved project to retry remaining files. Use **Assign task** in a project or select a project from the usual task form. Standalone tasks continue to work. The assigned date is the start date. All active members of this team can open My team → Projects → Shared files, including those without tasks in that project. Only admins can upload, replace and delete.
 4. For temporary suspension, use Manage → deactivate. Archive disables and hides the account but retains its history. Permanent deletion requires a second confirmation and is blocked for referenced users. Reassign open tasks before removing an active member from a team. Review old project assignments before adding former members back.
 
 ## Data and refresh
 
 - organization/teams stores a version and teams with id, name, leaderId, memberIds and pending names. Membership is exclusive. Saves check the prior Firestore update time.
 - projects/{id} stores teamId, memberIds, title, description, priority, startDate, endDate and updatedAt.
-- project_documents/{id} stores projectId, private object path, original sanitized name, extension, size, uploadedBy and uploadedAt. Objects live under dailyflow/projects/{projectId}/. Use authenticated downloads. PDF, PNG and JPG also support preview. Office and ZIP files download. Maximum 10 MiB per file. Format checks are not malware scanning.
+- project_documents/{id} stores projectId, ordered chunk IDs, original sanitized name, extension, size, uploadedBy and uploadedAt. New files use project_file_parts/{id} with up to 768 KiB of bytes per part. A single Firestore batch changes metadata and parts. Downloads read parts on demand. Deletion removes all parts. Files share Firestore quotas with application data. Use authenticated downloads. PDF, PNG and JPG also support preview. Office and ZIP files download. Maximum 5 MiB per file. Format checks are not malware scanning.
 - users gains optional removedAt. Existing tasks gain optional teamId, projectId and lastSubmission. Existing task_updates and feedback remain. Member changes atomically write history and current percentage. No seed reset or record rewrite is required.
 - Team views refresh every 15 seconds and on focus. Compute each active member's mean across current assigned project tasks, then average those means including zero for no work. Use only that project's tasks for a project. Pending names, former and inactive members do not count. The overview averages projects equally. Task history is never counted as extra tasks. Standalone tasks contribute only to personal and existing reports.
 
@@ -21,11 +21,11 @@ Use the existing Firebase bearer token under /api. Admin includes legacy manager
 
 | Method and route | Access and purpose |
 |---|---|
-| GET /teams | Admin sees all. Members see their team, aggregate performance and their own project work. Only assigned members receive documents and project details. |
+| GET /teams | Admin sees all. Members see their team, aggregate performance and their own project work. All active team members receive document metadata. Project details remain restricted. |
 | POST /teams, PUT /teams/{id} | Admin saves name, memberIds, leaderId, pending and current version. |
 | POST /projects, PUT /projects/{id} | Admin creates or edits a project in its team. |
 | POST /projects/{id}/documents | Admin sends multipart field file. Repeat per file. |
-| GET /projects/{id}/documents/{fileId} | Admin or active project participant. Optional ?view=1 for previews. |
+| GET /projects/{id}/documents/{fileId} | Admin or active team member. Optional ?view=1 for previews. |
 | PUT or DELETE /projects/{id}/documents/{fileId} | Admin replaces or removes a file. |
 | DELETE /members/{uid} | Admin archives. For permanent deletion include ?permanent=true and X-Confirm-Delete matching the UID. |
 | POST /tasks, PUT /tasks/{id} | Optional projectId. API derives teamId and validates assignment. |
@@ -33,16 +33,16 @@ Use the existing Firebase bearer token under /api. Admin includes legacy manager
 
 ## Run and configure
 
-From DailyFlow/backend create and activate a Python 3.12 virtual environment. Run `pip install -r requirements.txt`, copy .env.example to .env and point FIREBASE_CREDENTIALS_PATH to a protected Admin SDK key. Use a fresh credential, never a key shared in chat. Configure FIREBASE_STORAGE_BUCKET with the actual bucket name, without gs://. Start with `python run.py`. Run `python -m pytest -q` with fake services.
+From DailyFlow/backend create and activate a Python 3.12 virtual environment. Run `pip install -r requirements.txt`, copy .env.example to .env and point FIREBASE_CREDENTIALS_PATH to a protected Admin SDK key. Use a fresh credential, never a key shared in chat. Only for legacy Cloud Storage files, configure FIREBASE_STORAGE_BUCKET with the actual bucket name, without gs://. Start with `python run.py`. Run `python -m pytest -q` with fake services.
 
 From DailyFlow/frontend run `npm ci`, configure .env.local from .env.example with the web app values and API URL, then `npm run dev`. Verify with `npm run build`. The existing Vercel and Render roots stay unchanged.
 
-Enable Firebase Email/Password and Firestore. Confirm the Cloud Storage bucket exists, billing is approved and the backend service account can read/write/delete its objects. The web app uses Flask for all data. The included rules deny direct client access. **Review any other clients and back up live rules first**. From DailyFlow with an authenticated Firebase CLI, publish `firebase deploy --only firestore:rules --project dailyflow-2f934` and, once Storage is ready, `firebase deploy --only storage --project dailyflow-2f934`. No new composite index required. Git deployment alone does not publish these rules.
+Enable Firebase Email/Password and Firestore. New uploads require only Firestore. Check direct client access is denied for project_documents and project_file_parts before uploading confidential data. The web app uses Flask for all data. The included rules deny direct client access. **Review any other clients and back up live rules first**. From DailyFlow with an authenticated Firebase CLI, publish `firebase deploy --only firestore:rules --project dailyflow-2f934` and, once Storage is ready, `firebase deploy --only storage --project dailyflow-2f934`. No new composite index required. Git deployment alone does not publish these rules.
 
 ## Acceptance checks with test accounts
 
 - Admin: create a team, reject duplicate membership, edit its leader, add two projects and assign tasks. Test upload, replacement, download, deletion, bad extension and oversized file. Verify self-removal is blocked and an account with history can only be archived.
-- Leader using a member account: compare team percentages and check that user management, file changes and another person's edits are forbidden. Check a project outside your assignments has no document access.
+- Leader using a member account: compare team percentages and check that user management, file changes and another person's edits are forbidden. Check files on an unassigned project in your team are visible. Verify removal from the team revokes downloads.
 - Member: submit 0, 1, 99 and 100 with explanations. Check status, timeline and refreshed dashboard. Set four members to 80, 60, 40 and 20 in a single project and verify 50%. Add a fifth active member with no work and verify 40%. Check other projects remain independent. Confirm deactivated users cannot fetch data.
 
 ## File inventory

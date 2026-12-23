@@ -29,7 +29,7 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
         )
 
     from app.routes.documents import teams
-    app.config["MAX_CONTENT_LENGTH"] = 11 * 1024 * 1024
+    app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
     app.register_blueprint(teams, url_prefix="/api")
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(tasks_bp, url_prefix="/api/tasks")
@@ -48,6 +48,6 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
 
     @app.errorhandler(413)
     def too_large(error):
-        return jsonify(error="Maximum file size is 10 MB."), 413
+        return jsonify(error="Maximum file size is 5 MiB."), 413
 
     return app

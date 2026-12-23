@@ -20,6 +20,9 @@ class FakeDocSnapshot:
         self.update_time = 1
         self.exists = data is not None
 
+    def get(self, key):
+        return self._data[key]
+
     def to_dict(self):
         return deepcopy(self._data) if self._data is not None else None
 
@@ -79,6 +82,12 @@ class FakeFirestore:
 
     def write_option(self, **kwargs):
         return kwargs
+
+    def get_all(self, refs):
+        return [r.get() for r in reversed(refs)]
+
+    def delete(self, ref, option=None):
+        ref.delete()
 
     def batch(self):
         return self

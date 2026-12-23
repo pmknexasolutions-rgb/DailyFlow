@@ -117,17 +117,17 @@ def overview():
             visible.extend(work)
             p.update(metrics(people, work))
             allowed = admin() or uid in p["memberIds"]
+            p["documents"] = [
+                dict(id=d.id, name=d.get("name"), size=d.get("size"))
+                for d in fs.db.collection("project_documents")
+                .where("projectId", "==", p["id"])
+                .stream()
+            ]
             if allowed:
-                p["documents"] = [
-                    dict(id=d.id, name=d.get("name"), size=d.get("size"))
-                    for d in fs.db.collection("project_documents")
-                    .where("projectId", "==", p["id"])
-                    .stream()
-                ]
                 p["tasks"] = [t for t in work if admin() or t["assignedTo"] == uid]
             else:
                 for k in list(p):
-                    if k not in ("title", "id", "progress", "scores", "counts"):
+                    if k not in ("title", "id", "progress", "scores", "counts", "documents"):
                         del p[k]
             p["allowed"] = allowed
         updates = [

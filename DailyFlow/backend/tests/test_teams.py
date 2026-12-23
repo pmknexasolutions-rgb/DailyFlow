@@ -80,7 +80,7 @@ def test_team_work(client):
     assert not data["users"] and len(data["teams"]) == 1
     team = data["teams"][0]
     assert team["progress"] == 25 and team["scores"]["mem-2"] == 0
-    assert "documents" not in team["projects"][0] and "tasks" not in team["projects"][0]
+    assert team["projects"][0]["documents"] == [] and "tasks" not in team["projects"][0]
     assert (
         client.put(
             "/api/teams/marketing",
@@ -145,12 +145,26 @@ def test_project_documents(client, monkeypatch):
     assert upload(name="a.exe").status_code == 400
     assert upload(data=b"invalid").status_code == 400
     assert not documents.valid_file("pdf", b"%PDF-" + b"x" * documents.LIMIT)
-    item = path + "/" + upload().json["id"]
-    store.blob.return_value.download_as_bytes.return_value = b"%PDF-test"
+    payload = b"%PDF-" + b"A" * documents.CHUNK + b"end"
+    item = path + "/" + upload(data=payload).json["id"]
+    assert not store.blob.called
+    assert client.get(item, headers=ONE).data == payload
+    assert client.get(item, headers=TWO).data == payload
+    assert client.get(item+"?view=1",headers=TWO).mimetype=="application/pdf"
+    project = client.get("/api/teams",headers=TWO).json["teams"][0]["projects"][0]
+    assert not project["allowed"] and project["documents"][0]["name"]=="a.pdf"
+    assert client.get(item).status_code==401
+    assert client.delete(item,headers=TWO).status_code==403
+    assert upload(item, headers=TWO).status_code==403
+    assert len(firebase_service.db.collections["project_file_parts"])==2
+    assert upload(item).status_code==201
+    assert len(firebase_service.db.collections["project_file_parts"])==1
     assert client.get(item, headers=ONE).data == b"%PDF-test"
+    assert client.put("/api/teams/marketing",json=dict(version=1,name="Marketing",memberIds=["mem-1"]),headers=ADMIN).status_code==200
     assert client.get(item, headers=TWO).status_code == 403
     assert upload(item, headers=ONE).status_code == 403
     assert client.delete(item, headers=ONE).status_code == 403
     assert upload(item).status_code == 201
     assert client.delete(item, headers=ADMIN).status_code == 200
     assert client.get(item, headers=ONE).status_code == 404
+    assert not firebase_service.db.collections["project_file_parts"]

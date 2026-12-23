@@ -1,8 +1,9 @@
+import { PMK } from "../components/Brand";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
-  CheckSquare,
+  Network,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -31,7 +32,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
       ]
     : [{ to: "/member", label: "My Dashboard", icon: LayoutDashboard, end: true }];
 
-  navItems.push({ to: "/teams", label: isAdmin ? "Team Management" : "My team", icon: Users });
+  navItems.push({ to: "/teams", label: isAdmin ? "Team Management" : "My team", icon: Network });
 
   const handleLogout = async () => {
     await logout();
@@ -39,22 +40,20 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-64">
-      <div className="flex items-center justify-between px-5 h-16 border-b border-slate-100">
+    <div className="pmk-sidebar flex flex-col bg-white border-r border-slate-200 w-64">
+      <div className="flex items-center justify-between px-5 h-20 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white">
-            <CheckSquare className="w-4 h-4" />
-          </div>
-          <div>
+          <PMK/>
+          <div className="border-l border-slate-200 pl-3">
             <span className="font-bold text-slate-900 tracking-tight">DailyFlow</span>
             <span className="block text-[11px] font-medium text-indigo-600 leading-none">
-              {isAdmin ? "Admin Console" : "Member Workspace"}
+              {isAdmin ? "Admin Console" : "Member"}
             </span>
           </div>
         </div>
         <button
           type="button"
-          onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation" onClick={() => setSidebarOpen(false)}
           className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
         >
           <X className="w-5 h-5" />
@@ -108,8 +107,8 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50">
-      <aside className="hidden lg:block shrink-0">{sidebarContent}</aside>
+    <div className="workspace min-h-screen flex bg-slate-50">
+      <aside className="hidden lg:block shrink-0 sticky top-0 h-dvh">{sidebarContent}</aside>
 
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
@@ -122,11 +121,12 @@ export function DashboardLayout({ children, title, subtitle, action }) {
       )}
 
       <div className="flex-1 flex flex-col min-w-0">
+        <div className="lg:hidden bg-white px-5 pt-3 flex gap-3 items-center font-bold text-slate-900"><PMK/> DailyFlow</div>
         <header className="bg-white border-b border-slate-200/80 px-4 sm:px-8 h-16 flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation" onClick={() => setSidebarOpen(true)}
               className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100"
             >
               <Menu className="w-5 h-5" />

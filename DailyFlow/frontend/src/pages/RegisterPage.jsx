@@ -1,3 +1,4 @@
+import { AccessLayout } from "../components/Brand";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { CheckSquare, Lock, Mail, User } from "lucide-react";
@@ -37,21 +38,10 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600 text-white mb-4 shadow-sm">
-            <CheckSquare className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">Join DailyFlow</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Create your Team Member account
-          </p>
-        </div>
-
+    <AccessLayout title="Join DailyFlow" subtitle="Create your team member account.">
         {!isConfigured && <FirebaseSetupBanner />}
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs">
+        <div className="access-form">
           <div className="mb-4 rounded-lg bg-blue-50 border border-blue-100 px-3.5 py-2.5 text-xs text-blue-800">
             Public registration creates a <strong>Team Member</strong> account. Manager access is
             provisioned exclusively by an administrator.
@@ -132,7 +122,6 @@ export function RegisterPage() {
             </Link>
           </p>
         </div>
-      </div>
-    </div>
+    </AccessLayout>
   );
 }

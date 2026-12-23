@@ -1,6 +1,7 @@
+import { AccessLayout } from "../components/Brand";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { CheckSquare, Lock, Mail, Shield, Users } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, Shield, Users } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { FirebaseSetupBanner } from "../components/FirebaseSetupBanner";
 import { isAdminRole } from "../components/ProtectedRoute";
@@ -12,6 +13,7 @@ export function LoginPage({ initialMode = "member" }) {
 
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -34,6 +36,7 @@ export function LoginPage({ initialMode = "member" }) {
 
   const switchMode = (nextMode) => {
     setError("");
+    setVisible(false);
     setMode(nextMode);
     navigate(nextMode === "admin" ? "/admin/login" : "/login", { replace: true });
   };
@@ -49,7 +52,7 @@ export function LoginPage({ initialMode = "member" }) {
       if (mode === "admin" && !userIsAdmin) {
         await logout();
         setError(
-          `The account ${signedInUser.email} has the Member role. Please sign in with an Admin account or switch to Member Login.`
+          `The account ${signedInUser.email} has the Member role. Please sign in with an Admin account or switch to Member.`
         );
         return;
       }
@@ -77,25 +80,10 @@ export function LoginPage({ initialMode = "member" }) {
   const isAdminMode = mode === "admin";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div
-            className={`inline-flex items-center justify-center w-12 h-12 rounded-xl text-white mb-4 shadow-sm ${
-              isAdminMode ? "bg-slate-900" : "bg-indigo-600"
-            }`}
-          >
-            {isAdminMode ? <Shield className="w-6 h-6" /> : <CheckSquare className="w-6 h-6" />}
-          </div>
-          <h1 className="text-2xl font-bold text-slate-900">DailyFlow</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Task Assignment & Team Monitoring System
-          </p>
-        </div>
-
+    <AccessLayout title="Welcome back" subtitle={isAdminMode ? "Sign in to manage your team and projects." : "Sign in to your DailyFlow workspace."}>
         {!isConfigured && <FirebaseSetupBanner />}
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs">
+        <div className="access-form">
           {/* Role Portal Switcher */}
           <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-6">
             <button
@@ -108,7 +96,7 @@ export function LoginPage({ initialMode = "member" }) {
               }`}
             >
               <Users className="w-4 h-4" />
-              Member Login
+              Member
             </button>
             <button
               type="button"
@@ -120,18 +108,9 @@ export function LoginPage({ initialMode = "member" }) {
               }`}
             >
               <Shield className="w-4 h-4" />
-              Admin Login
+              Admin
             </button>
           </div>
-
-          <h2 className="text-lg font-semibold text-slate-900 mb-1">
-            {isAdminMode ? "Administrator / Manager Sign In" : "Team Member Sign In"}
-          </h2>
-          <p className="text-sm text-slate-500 mb-6">
-            {isAdminMode
-              ? "Sign in with an authorized Admin account to assign tasks, manage users, and view reports."
-              : "Sign in with your team member email to view assigned tasks and submit daily updates."}
-          </p>
 
           {user && isAdminMode && !isAdminRole(user.role) && (
             <div className="mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 flex items-center justify-between gap-2">
@@ -156,15 +135,15 @@ export function LoginPage({ initialMode = "member" }) {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1">
                 {isAdminMode ? "Admin Email Address" : "Email Address"}
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="email"
+                  type="email" autoComplete="email" id="email"
                   required
-                  placeholder={isAdminMode ? "pmknexasolutions@gmail.com" : "member@gmrit.edu.in"}
+                  placeholder="you@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
@@ -173,19 +152,23 @@ export function LoginPage({ initialMode = "member" }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">
                 Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
-                  type="password"
+                  type={visible ? "text" : "password"} autoComplete="current-password" id="password"
                   required
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                 />
+                <button type="button" aria-label={visible?"Hide password":"Show password"}
+                  className="absolute inset-y-0 right-0 px-4 text-slate-500" onClick={()=>setVisible(!visible)}>
+                  {visible?<EyeOff size={18}/>:<Eye size={18}/>}
+                </button>
               </div>
             </div>
 
@@ -201,8 +184,8 @@ export function LoginPage({ initialMode = "member" }) {
               {submitting
                 ? "Signing in..."
                 : isAdminMode
-                ? "Sign In to Admin Dashboard"
-                : "Sign In"}
+                ? "Sign in as admin"
+                : "Sign in"}
             </button>
           </form>
 
@@ -215,7 +198,6 @@ export function LoginPage({ initialMode = "member" }) {
             </p>
           )}
         </div>
-      </div>
-    </div>
+    </AccessLayout>
   );
 }
