@@ -168,3 +168,29 @@ def test_project_documents(client, monkeypatch):
     assert client.delete(item, headers=ADMIN).status_code == 200
     assert client.get(item, headers=ONE).status_code == 404
     assert not firebase_service.db.collections["project_file_parts"]
+
+
+def test_project_deletion(client):
+    pid = project_fixture(client)
+    db = firebase_service.db
+    path = "/api/projects/" + pid
+    for collection, key, data in [
+        ("tasks", "one", {"projectId": pid}),
+        ("feedback", "f", {"taskId": "one"}),
+        ("task_updates", "u", {"taskId": "one"}),
+        ("project_documents", "doc", {"projectId": pid, "chunks": ["part"], "size": 5}),
+        ("project_file_parts", "part", {"data": b"hello"}),
+        ("tasks", "other", {"projectId": "outside"}),
+        ("feedback", "keep", {"taskId": "other"}),
+    ]:
+        db.collection(collection).document(key).set(data)
+    body = dict(confirm=pid, taskIds=["one"], fileIds=["doc"])
+    assert client.delete(path, headers=ONE, json=body).status_code == 403
+    assert client.delete("/api/tasks/one", headers=ONE).status_code == 403
+    assert client.delete(path, headers=ADMIN, json={}).status_code == 400
+    assert client.delete(path, headers=ADMIN, json=dict(body, fileIds=[])).status_code == 409
+    assert client.delete(path, headers=ADMIN, json=body).status_code == 200
+    for collection in ("projects", "task_updates", "project_documents", "project_file_parts"):
+        assert not db.collections[collection]
+    assert list(db.collections["tasks"]) == ["other"]
+    assert list(db.collections["feedback"]) == ["keep"]

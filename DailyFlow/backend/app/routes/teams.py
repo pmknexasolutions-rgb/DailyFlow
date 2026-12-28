@@ -124,7 +124,8 @@ def overview():
                 .stream()
             ]
             if allowed:
-                p["tasks"] = [t for t in work if admin() or t["assignedTo"] == uid]
+                p["tasks"] = ([t for t in tasks if t.get("projectId") == p["id"]]
+                              if admin() else [t for t in work if t["assignedTo"] == uid])
             else:
                 for k in list(p):
                     if k not in ("title", "id", "progress", "scores", "counts", "documents"):
@@ -360,3 +361,48 @@ def remove_user(uid):
         fs.auth.delete_user(uid)
         doc.delete()
     return {"deleted": permanent}
+
+
+@teams.delete("/projects/<pid>")
+@require_auth
+def delete_project(pid):
+    """Delete only the project contents reviewed by an administrator."""
+    if g.current_user.get("role") != "admin":
+        return {"error": "Only admins can delete projects."}, 403
+    project = ref("projects", pid).get()
+    if not project.exists:
+        abort(404)
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict) or body.get("confirm") != pid:
+        return {"error": "Confirm project deletion."}, 400
+
+    def linked(collection):
+        return list(fs.db.collection(collection).where("projectId", "==", pid).stream())
+
+    tasks = linked("tasks")
+    files = linked("project_documents")
+    for key, docs in (("taskIds", tasks), ("fileIds", files)):
+        if not valid_ids(body.get(key)) or set(body[key]) != {d.id for d in docs}:
+            return {"error": "Project contents changed. Refresh and review again."}, 409
+    if any("path" in d.to_dict() for d in files):
+        return {"error": "Remove legacy storage files individually before deleting."}, 409
+    pending = [("projects", project)]
+    for task in tasks:
+        pending.append(("tasks", task))
+        for collection in ("task_updates", "feedback"):
+            items = fs.db.collection(collection).where("taskId", "==", task.id).stream()
+            pending.extend((collection, item) for item in items)
+    chunks = []
+    for doc in files:
+        pending.append(("project_documents", doc))
+        chunks.extend(doc.to_dict().get("chunks", []))
+    if len(pending) + len(chunks) > 500 or sum(d.get("size") for d in files) > 8 * 1024**2:
+        return {"error": "Remove some tasks or shared files first, then retry."}, 409
+    batch = fs.db.batch()
+    for collection, snap in pending:
+        batch.delete(ref(collection, snap.id),
+                     option=fs.db.write_option(last_update_time=snap.update_time))
+    for key in chunks:
+        batch.delete(ref("project_file_parts", key))
+    batch.commit()
+    return {"deleted": True}

@@ -73,6 +73,93 @@ function History({ month, days, person, selected, pick }) {
   );
 }
 
+function Overview({ people, days, dates, admin }) {
+  const [filter, setFilter] = useState("");
+  const rows = people.map((p) => {
+    const counts = statuses.map(() => 0);
+    dates.forEach((d) => {
+      const s = days[d]?.marks[p.uid] || "Unmarked";
+      counts[statuses.indexOf(s)]++;
+    });
+    return { ...p, counts };
+  });
+  const totals = statuses.map((_, i) =>
+    rows.reduce((sum, p) => sum + p.counts[i], 0),
+  );
+  const total = dates.length * rows.length;
+  const matches = rows.filter((p) =>
+    (p.name + " " + p.email)
+      .toLowerCase()
+      .includes(filter.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <div className="register-stats">
+        {statuses.map((s, i) => (
+          <div key={s}>
+            <i className={tone(s)} />
+            {s}
+            <strong>{totals[i]}</strong>
+          </div>
+        ))}
+      </div>
+      <section className="register-list report-register">
+        <div className="register-actions">
+          <div>
+            <h3>{admin ? "Attendance by person" : "My attendance summary"}</h3>
+            <p className="text-xs text-slate-600 mt-1">
+              {total - totals[4]} of {total} entries marked · {dates.length}{" "}
+              calendar days
+            </p>
+          </div>
+          {admin && (
+            <label>
+              <Search size={16} />
+              <input
+                type="search"
+                aria-label="Search attendance"
+                placeholder="Search people"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </label>
+          )}
+        </div>
+        <div className="report-strip" aria-hidden="true">
+          {totals.map((n, i) => (
+            <span key={i} className={"mark-" + i} style={{ flex: n }} />
+          ))}
+        </div>
+        <div className="report-line report-head">
+          <b>Person</b>
+          {statuses.map((s) => (
+            <b key={s}>{s}</b>
+          ))}
+        </div>
+        {matches.map((p) => (
+          <div className="report-line" key={p.uid}>
+            <div className="min-w-0">
+              <strong>{p.name}</strong>
+              <small className="block truncate">{p.email}</small>
+            </div>
+            {p.counts.map((n, i) => (
+              <div key={i}>
+                <small>{statuses[i]}</small>
+                <span className={"mark-" + i}>{n}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+        {!matches.length && <p className="p-5">No matching people.</p>}
+        <p className="p-5 text-xs text-slate-600">
+          Counts include calendar days through today in India. Unmarked days
+          include any weekends or holidays without an entry.
+        </p>
+      </section>
+    </>
+  );
+}
+
 export function Attendance() {
   const { user } = useAuth();
   const admin = user.role === "admin";
@@ -87,15 +174,44 @@ export function Attendance() {
   const [notice, notify] = useState("");
   const month = day.slice(0, 7);
   const today = todayIST();
+  const [view, setView] = useState("Daily");
+  const weekly = view === "Weekly";
+  const monthly = view === "Monthly";
+  const start = weekly
+    ? shift(day, -((new Date(day).getUTCDay() + 6) % 7))
+    : monthly
+      ? month + "-01"
+      : day;
+  const end = weekly
+    ? shift(start, 6)
+    : monthly
+      ? shift(shift(start, 32).slice(0, 7) + "-01", -1)
+      : day;
+  const dates = [];
+  for (let d = start; d <= end && d <= today; d = shift(d, 1)) dates.push(d);
+  const firstMonth = start.slice(0, 7);
+  const lastMonth = dates.at(-1)?.slice(0, 7) || month;
+  const previous = monthly
+    ? shift(start, -1).slice(0, 7) + "-01"
+    : shift(start, weekly ? -7 : -1);
+  const next = shift(end, 1);
+  const label = (d, options) =>
+    new Date(d).toLocaleDateString("en-IN", { timeZone: "UTC", ...options });
   const dirty = Object.keys(draft).length;
   useEffect(() => {
     let current = true;
     setData(null);
     fail("");
-    api
-      .get("/attendance", { params: { month } })
-      .then((r) => {
-        if (current) setData(r.data);
+    const months = [...new Set([firstMonth, lastMonth])];
+    Promise.all(
+      months.map((month) => api.get("/attendance", { params: { month } })),
+    )
+      .then((results) => {
+        if (current)
+          setData({
+            people: results[0].data.people,
+            days: Object.assign({}, ...results.map((r) => r.data.days)),
+          });
       })
       .catch((e) => {
         if (current) fail(message(e));
@@ -103,7 +219,7 @@ export function Attendance() {
     return () => {
       current = false;
     };
-  }, [month, revision, user.uid]);
+  }, [firstMonth, lastMonth, revision, user.uid]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e) => {
@@ -170,6 +286,30 @@ export function Attendance() {
       }
     >
       <div className="register">
+        <div className="report-tabs" role="group" aria-label="Attendance view">
+          {["Daily", "Weekly", "Monthly"].map((mode) => (
+            <button
+              key={mode}
+              disabled={busy}
+              aria-pressed={view === mode}
+              onClick={() => {
+                if (
+                  mode === view ||
+                  (dirty &&
+                    !window.confirm("Discard unsaved attendance changes?"))
+                )
+                  return;
+                setDraft({});
+                notify("");
+                fail("");
+                setView(mode);
+                if (!data) reload((n) => n + 1);
+              }}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
         <div className="register-top">
           <div>
             <div className="flex gap-2 items-center text-xs font-semibold text-blue-100">
@@ -177,20 +317,33 @@ export function Attendance() {
               Standard Time
             </div>
             <h2>
-              {new Date(day).toLocaleDateString("en-IN", {
-                weekday: "long",
-                day: "numeric",
-                month: "long",
-                year: "numeric",
-                timeZone: "UTC",
-              })}
+              {weekly
+                ? label(start, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  }) +
+                  " – " +
+                  label(end, {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                  })
+                : monthly
+                  ? label(day, { month: "long", year: "numeric" })
+                  : label(day, {
+                      weekday: "long",
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
             </h2>
           </div>
           <div className="day-tools">
             <button
               disabled={busy}
-              aria-label="Previous date"
-              onClick={() => pick(shift(day, -1))}
+              aria-label={"Previous " + view + " period"}
+              onClick={() => pick(previous)}
             >
               <ChevronLeft size={18} />
             </button>
@@ -204,9 +357,9 @@ export function Attendance() {
               onChange={(e) => pick(e.target.value)}
             />
             <button
-              disabled={busy || day >= today}
-              aria-label="Next date"
-              onClick={() => pick(shift(day, 1))}
+              disabled={busy || next > today}
+              aria-label={"Next " + view + " period"}
+              onClick={() => pick(next)}
             >
               <ChevronRight size={18} />
             </button>
@@ -232,7 +385,10 @@ export function Attendance() {
           </p>
         )}
         {!data && !error && <p className="p-6">Loading attendance…</p>}
-        {data && admin && (
+        {data && view !== "Daily" && (
+          <Overview people={people} dates={dates} days={days} admin={admin} />
+        )}
+        {data && view === "Daily" && admin && (
           <>
             <div className="register-stats">
               {statuses.map((s) => (
@@ -324,7 +480,7 @@ export function Attendance() {
             </section>
           </>
         )}
-        {data && !admin && people[0] && (
+        {data && view === "Daily" && !admin && people[0] && (
           <section className="register-list mt-5">
             <div className="register-actions">
               <h3>{people[0].name}</h3>

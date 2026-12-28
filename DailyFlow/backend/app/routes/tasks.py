@@ -168,7 +168,8 @@ def update_task(task_id: str):
 @tasks_bp.route("/<task_id>", methods=["DELETE"])
 @require_manager
 def delete_task(task_id: str):
-    """Delete a task and its associated updates/feedback (manager only)."""
+    if g.current_user.get("role") != "admin":
+        return jsonify(error="Only admins can delete tasks."), 403
     deleted = firebase_service.delete_task(task_id)
     if not deleted:
         return jsonify({"error": "Task not found"}), 404

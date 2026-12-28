@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 from flask import Blueprint, g, jsonify, request
 from google.api_core.exceptions import AlreadyExists
 
+from app.services.directory import listed
 from app.middleware.auth_middleware import require_auth
 from app.services.firebase_service import firebase_service as service
 
@@ -13,7 +14,7 @@ STATUSES = ("Present", "Absent", "Half day", "On leave", "Unmarked")
 
 def roster():
     return [p for p in service.list_members(include_admins=True)
-            if p.get("isActive", True) and not p.get("removedAt")]
+            if listed(p) and p.get("isActive", True) and not p.get("removedAt")]
 
 
 @attendance.after_request
@@ -36,12 +37,13 @@ def read_month():
     users = roster() if admin else [g.current_user]
     people = [dict(uid=p["uid"], name=p.get("name"), email=p.get("email"))
               for p in users]
+    visible = {p["uid"] for p in users}
     days = {}
     for doc in service.db.collection("attendance").where("month", "==", month).stream():
         record = doc.to_dict()
         marks = record["marks"]
         if admin:
-            days[doc.id] = dict(marks=marks, version=record["version"])
+            days[doc.id] = dict(marks={k: v for k, v in marks.items() if k in visible}, version=record["version"])
         elif g.current_user["uid"] in marks:
             uid = g.current_user["uid"]
             days[doc.id] = dict(marks={uid: marks[uid]})
@@ -90,4 +92,4 @@ def update_day(day):
             ref.create(record)
         except AlreadyExists:
             return jsonify(error="Attendance changed. Reload before editing."), 409
-    return jsonify(marks=marks, version=record["version"])
+    return jsonify(marks={k: v for k, v in marks.items() if k in active}, version=record["version"])

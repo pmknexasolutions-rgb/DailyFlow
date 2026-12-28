@@ -6,7 +6,7 @@ import {
   YAxis,
   Tooltip,
 } from "recharts";
-import { Megaphone, HardHat, Layers, Compass, Boxes, Users, ArrowUpRight } from "lucide-react";
+import { Trash2, Megaphone, HardHat, Layers, Compass, Boxes, Users, ArrowUpRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { DashboardLayout } from "../layouts/DashboardLayout";
@@ -526,6 +526,21 @@ export function Teams() {
       wait(false);
     }
   }
+  const canDelete = user.role === "admin";
+  function removeProject() {
+    const taskIds = project.tasks.map(t => t.taskId);
+    const fileIds = project.documents.map(d => d.id);
+    if (!window.confirm(
+      "Permanently delete “" + project.title + "”?\n\nThis removes " +
+      taskIds.length + " task(s), their updates and feedback, and " +
+      fileIds.length + " shared file(s). This cannot be undone."
+    )) return;
+    run(async () => {
+      await api.delete("/projects/" + project.id, {data:{confirm:project.id, taskIds, fileIds}});
+      filter("");
+      navigate("/teams/" + tid, {replace:true});
+    });
+  }
   function save(draft, files) {
     const isProject = edit.kind === "project";
     run(async () => {
@@ -617,7 +632,12 @@ export function Teams() {
               (!tid
                 ? action("team", { name: "", memberIds: [] }, "+ New team")
                 : project
-                  ? action("project", project, "Edit project")
+                  ? <div className={row}>
+                      {action("project", project, "Edit project")}
+                      {canDelete && <button className="remove-work" disabled={busy} onClick={removeProject}>
+                        <Trash2 size={15}/> Delete project
+                      </button>}
+                    </div>
                   : team && !pid && action("team", team, "Edit team"))}
           </div>
           {!pid && (
@@ -686,9 +706,9 @@ export function Teams() {
                       )}
                     </div>
                     {project.tasks.map((t) => (
+                      <div key={t.taskId} className="flex items-center gap-3 border-t border-slate-100 pt-4">
                       <Link
-                        key={t.taskId}
-                        className="block space-y-2"
+                        className="block space-y-2 flex-1 min-w-0 break-words"
                         to={
                           (admin ? "/admin" : "/member") + "/tasks/" + t.taskId
                         }
@@ -701,6 +721,12 @@ export function Teams() {
                         </div>
                         <ProgressBar value={t.progress} />
                       </Link>
+                      {canDelete && <button disabled={busy} className="remove-work" aria-label={"Delete task " + t.title} title="Delete task"
+                        onClick={() => {
+                          if (window.confirm("Delete “" + t.title + "” and its updates and feedback? This cannot be undone."))
+                            run(() => api.delete("/tasks/" + t.taskId));
+                        }}><Trash2 size={16}/><span className="hidden sm:inline">Delete</span></button>}
+                      </div>
                     ))}
                   </section>
                   <Documents {...{ project, admin, run, busy }} />

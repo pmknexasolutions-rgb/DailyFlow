@@ -1,5 +1,6 @@
 from flask import Blueprint, g, jsonify, request
 
+from app.services.directory import listed
 from app.middleware.auth_middleware import require_admin, require_auth
 from app.services.firebase_service import VALID_ROLES, firebase_service, is_admin_role
 
@@ -45,7 +46,7 @@ def list_members():
         tasks_by_member.setdefault(task.get("assignedTo", ""), []).append(task)
 
     enriched = [
-        build_member_stats(m, tasks_by_member.get(m["uid"], [])) for m in members
+        build_member_stats(m, tasks_by_member.get(m["uid"], [])) for m in members if listed(m)
     ]
     return jsonify({"members": enriched}), 200
 

@@ -96,3 +96,12 @@ button:not(:disabled),select {cursor:pointer}
 .access-logo .pmk{width:148px}
 .access-form button[type=submit]{background:linear-gradient(110deg,#064790,#0762bd);border-bottom:3px solid #7cd451}
 @media(max-width:800px){.access-logo .pmk{width:108px}.access{border-image:linear-gradient(90deg,#064da5 60%,#7cd451 60%) 1}}
+.remove-work{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #f1cbd3;border-radius:10px;padding:9px 12px;color:#ab2942;background:#fff8fa;font-size:13px;font-weight:600;flex-shrink:0}
+.remove-work:hover{background:#ffe8ee;border-color:#e8a1b1}
+.workspace main h3{color:#11385e;letter-spacing:-.015em}
+.workspace .pmk-sidebar{background:linear-gradient(165deg,#083968,#09274c 74%,#073955)}
+.workspace .pmk-sidebar nav a[aria-current=page]{box-shadow:inset 4px 0 #74cf61,0 4px 12px #071e3f26}
+.workspace .team-card{background:linear-gradient(145deg,#fff 60%,#f0f7ff)}
+.workspace .team-card:nth-child(3n+2){background:linear-gradient(145deg,#fff 60%,#effaf6)}
+.workspace .team-card:nth-child(3n){background:linear-gradient(145deg,#fff 60%,#eef9fc)}
+.workspace main table thead{background:#eff5fc;color:#254c77}

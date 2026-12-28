@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Eye, Pencil, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
@@ -9,6 +10,7 @@ import { AssignTaskModal } from "../components/AssignTaskModal";
 import { membersApi, tasksApi } from "../services/api";
 
 export function ManagerTasksPage() {
+  const { user } = useAuth();
   const location = useLocation();
   const adminBase = location.pathname.startsWith("/manager") ? "/manager" : "/admin";
   const [searchParams, setSearchParams] = useSearchParams();
@@ -266,14 +268,14 @@ export function ManagerTasksPage() {
                         >
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button
+                        {user.role === "admin" && <button
                           type="button"
                           title="Delete Task"
                           onClick={() => handleDelete(task.taskId)}
                           className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="w-4 h-4" />
-                        </button>
+                        </button>}
                       </div>
                     </td>
                   </tr>

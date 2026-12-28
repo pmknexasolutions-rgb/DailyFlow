@@ -74,3 +74,9 @@ Enable Firebase Email/Password and Firestore. New uploads require only Firestore
 Open Attendance as an admin, choose a date in India Standard Time, select each person's status and save changes. Choose Unmarked to clear an entry. Click a name for the monthly calendar. All active accounts appear, including admins and people without teams. New dates start unmarked. Future dates cannot be edited.
 
 My attendance shows only the signed-in person's history. Only the exact admin role can edit. Legacy managers have read-only access to their own attendance. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
+
+Choose Weekly for Monday through Sunday or Monthly for a calendar month. The date picker selects the period. The arrows move one period at a time. Totals count calendar days up to today for the current roster. Unmarked is separate from absence. Members see only their own totals.
+
+## Removing work
+
+Admins can delete a task from its team project or the Tasks list. This also removes its progress history and feedback. Inside a project, Delete project asks for confirmation with task and file counts before removing the project, linked work and shared documents. If the project is too large for one database batch or has legacy Storage files, remove those files or tasks individually first. The team and unrelated work remain.

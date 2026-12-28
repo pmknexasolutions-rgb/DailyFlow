@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from flask import Blueprint, g, jsonify, request
 
+from app.services.directory import listed
 from app.middleware.auth_middleware import require_admin, require_auth
 from app.routes.members import build_member_stats
 from app.services.firebase_service import firebase_service, is_admin_role, parse_date_prefix
@@ -28,7 +29,7 @@ def _compute_period_bounds(period: str, ref_date: date) -> tuple[date, date]:
 @require_admin
 def manager_dashboard():
     """Aggregate KPIs, member progress, recent updates, and chart data for admins."""
-    all_users = firebase_service.list_members(include_admins=True)
+    all_users = [u for u in firebase_service.list_members(include_admins=True) if listed(u)]
     members = [u for u in all_users if not is_admin_role(u.get("role"))]
     tasks = firebase_service.list_tasks()
     recent_updates = firebase_service.list_recent_updates(limit=20)

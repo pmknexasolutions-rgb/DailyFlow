@@ -497,3 +497,16 @@ def test_attendance_validation(client):
         assert client.put("/api/attendance/" + day, headers=admin, json=data).status_code == 400
     users.document("mgr-1").update({"role": "manager"})
     assert client.put(url, headers=admin, json=data).status_code == 403
+
+
+def test_people_and_attendance_directory(client):
+    users = firebase_service.db.collection("users")
+    users.document("mem-1").update({"name": "Prasana (Manager)"})
+    users.document("mem-2").update({"name": "Prasana", "role": "manager"})
+    admin = {"Authorization": "Bearer token-manager"}
+    for url, key in [("/api/members?includeAdmins=true", "members"),
+                     ("/api/attendance?month=2026-01", "people")]:
+        rows = client.get(url, headers=admin).json[key]
+        ids = {p["uid"] for p in rows}
+        assert "mgr-1" in ids and not {"mem-1", "mem-2"} & ids
+    assert users.document("mem-1").get().get("isActive")
