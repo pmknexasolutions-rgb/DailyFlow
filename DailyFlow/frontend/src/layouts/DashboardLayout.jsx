@@ -3,6 +3,7 @@ import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  BookOpen, CalendarClock, ContactRound,
   CalendarCheck2,
   Network,
   LayoutDashboard,
@@ -35,6 +36,8 @@ export function DashboardLayout({ children, title, subtitle, action }) {
 
   navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
   navItems.push({ to: "/attendance", label: user.role === "admin" ? "Attendance" : "My attendance", icon: CalendarCheck2 });
+  navItems.push({to:"/requests", label:"Leave & permissions", icon:CalendarClock}, {to:"/showcase", label:"Company projects", icon:BookOpen});
+  if (user.role === "admin") navItems.push({to:"/directory", label:"Directory", icon:ContactRound});
 
   const handleLogout = async () => {
     await logout();

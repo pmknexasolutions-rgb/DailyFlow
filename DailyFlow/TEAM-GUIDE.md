@@ -80,3 +80,15 @@ Choose Weekly for Monday through Sunday or Monthly for a calendar month. The dat
 ## Removing work
 
 Admins can delete a task from its team project or the Tasks list. This also removes its progress history and feedback. Inside a project, Delete project asks for confirmation with task and file counts before removing the project, linked work and shared documents. If the project is too large for one database batch or has legacy Storage files, remove those files or tasks individually first. The team and unrelated work remain.
+
+## Leave and permissions
+
+Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Attendance stays under separate admin control.
+
+Configure RESEND_API_KEY and RESEND_FROM on Render with a sending key and an address on a verified Resend domain. Save and redeploy. Sign in as manager and use Retry email for notifications that were not submitted. Approval links require signing in. An email marked Submitted has been accepted by the provider. Inbox delivery can be checked in Resend.
+
+## Company projects and directory
+
+The designated manager can create or update project cards, set an HTTPS deployment URL, and write or import README notes. Signed-in users can view the projects and download README.md. Keep private credentials out of all fields.
+
+Only admins can access Directory. The Interns, Employees, Clients and Vendors lists contain contact records. A new contact does not receive a login or attendance record.

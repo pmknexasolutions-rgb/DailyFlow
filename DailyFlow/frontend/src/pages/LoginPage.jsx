@@ -10,6 +10,7 @@ export function LoginPage({ initialMode = "member" }) {
   const { user, login, logout, isConfigured } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const requestTarget = /^\/requests(\?request=[a-f0-9]{32})?$/.test(location.state?.from) ? location.state.from : null;
 
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState("");
@@ -25,6 +26,7 @@ export function LoginPage({ initialMode = "member" }) {
 
   useEffect(() => {
     if (!user) return;
+    if (requestTarget) { navigate(requestTarget, {replace:true}); return; }
     if (mode === "admin" && isAdminRole(user.role)) {
       navigate("/admin", { replace: true });
     } else if (mode === "member" && !isAdminRole(user.role)) {
@@ -32,7 +34,7 @@ export function LoginPage({ initialMode = "member" }) {
     } else if (mode === "member" && isAdminRole(user.role)) {
       navigate("/admin", { replace: true });
     }
-  }, [user, mode, navigate]);
+  }, [user, mode, navigate, requestTarget]);
 
   const switchMode = (nextMode) => {
     setError("");
@@ -65,7 +67,7 @@ export function LoginPage({ initialMode = "member" }) {
           (!userIsAdmin && from.startsWith("/member")))
           ? from
           : defaultTarget;
-      navigate(safeTarget, { replace: true });
+      navigate(requestTarget || safeTarget, { replace: true });
     } catch (err) {
       const message =
         err?.response?.data?.error ||

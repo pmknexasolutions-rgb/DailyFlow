@@ -1,3 +1,4 @@
+import { Company } from "./pages/Company";
 import { Attendance } from "./pages/Attendance";
 import { Teams } from "./pages/Teams";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
@@ -24,6 +25,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {["requests","showcase","directory"].map(section => <Route key={section} path={"/"+section} element={<ProtectedRoute><Company key={section} section={section}/></ProtectedRoute>} />)}
           <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />
           <Route path="/teams/:tid?/:pid?" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
           <Route path="/" element={<HomeRedirect />} />

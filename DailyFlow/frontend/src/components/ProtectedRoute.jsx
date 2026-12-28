@@ -24,7 +24,7 @@ export function ProtectedRoute({ allowedRole, children }) {
 
   if (!user) {
     const loginPath = allowedRole === "admin" ? "/admin/login" : "/login";
-    return <Navigate to={loginPath} state={{ from: location.pathname }} replace />;
+    return <Navigate to={loginPath} state={{ from: location.pathname + location.search }} replace />;
   }
 
   const userIsAdmin = isAdminRole(user.role);

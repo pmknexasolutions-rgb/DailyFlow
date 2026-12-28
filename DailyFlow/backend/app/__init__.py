@@ -3,6 +3,7 @@ from flask_cors import CORS
 
 from app.config import Config
 from app.routes.attendance import attendance
+from app.routes.company import company
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.members import members_bp
@@ -31,6 +32,7 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
 
     from app.routes.documents import teams
     app.config["MAX_CONTENT_LENGTH"] = 6 * 1024 * 1024
+    app.register_blueprint(company, url_prefix="/api")
     app.register_blueprint(teams, url_prefix="/api")
     app.register_blueprint(attendance, url_prefix="/api/attendance")
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
