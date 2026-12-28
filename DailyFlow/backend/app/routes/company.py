@@ -1,11 +1,10 @@
 """Company portfolio, private directory and leave requests."""
-import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-import requests
+from app.services.mail import configured, send_notification, connect, setup_script
 from flask import Blueprint, abort, g, request
 from werkzeug.exceptions import BadRequest
 
@@ -121,14 +120,8 @@ def directory(key=None):
         detail=field("detail", 160, False)))
 
 
-def configured():
-    return bool(os.getenv("RESEND_API_KEY") and os.getenv("RESEND_FROM"))
-
-
 def notify(ref, record):
     """Only email the configured manager or the original requester's saved address."""
-    if not configured():
-        return "Not configured"
     pending = record["status"] == "Pending"
     kind = record["kind"]
     when = record["start"] + " to " + record["end"]
@@ -146,17 +139,7 @@ def notify(ref, record):
         subject = f"DailyFlow · {kind} request {status}"
         text = (f"Hello {record['name']},\n\nYour manager has {status} your "
                 f"{kind.lower()} request.\nWhen: {when}\n\nView request:\n{link}")
-    try:
-        response = requests.post("https://api.resend.com/emails", timeout=(3, 7),
-            headers={"Authorization": "Bearer " + os.environ["RESEND_API_KEY"],
-                     "Idempotency-Key": f"dailyflow/{ref.id}/{record['status']}"},
-            json={"from": os.environ["RESEND_FROM"], "to": [recipient],
-                  "subject": subject, "text": text})
-        if response.ok and response.json().get("id"):
-            return "Accepted by Resend"
-    except (requests.RequestException, ValueError):
-        pass
-    return "Unconfirmed"
+    return send_notification(recipient, subject, text, ref.id + "-" + record["status"])
 
 
 def deliver(ref, record):
@@ -236,6 +219,27 @@ def retry(key):
     if not record:
         abort(404)
     state = record.get("requestMail" if record["status"] == "Pending" else "decisionMail")
-    if state == "Accepted by Resend":
+    if state == "Submitted":
         return {"error": "Email already accepted."}, 409
     return deliver(ref, record)
+
+
+@company.post("/mail/setup")
+@require_auth
+def mail_setup():
+    if not manager():
+        abort(403)
+    script = setup_script()
+    if not script:
+        return {"error": "Mail setup is unavailable. Check server configuration."}, 503
+    return {"script": script}
+
+
+@company.post("/mail/connect")
+@require_auth
+def mail_connect():
+    if not manager():
+        abort(403)
+    if not connect(field("url", 512)):
+        return {"error": "Check the /exec URL, manager account, deployed script and Anyone access."}, 400
+    return {"connected": True}

@@ -53,7 +53,7 @@ const today = () =>
   new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 const message = (e) =>
   e.response?.data?.error || "Could not complete the action. Please try again.";
-const accepted = "Accepted by Resend";
+const accepted = "Submitted";
 const readme = (p) =>
   "# " +
   p.title +
@@ -98,7 +98,12 @@ function Editor({ section, initial, busy, close, save, error }) {
   const [v, set] = useState(initial);
   const [problem, warn] = useState("");
   const [reading, read] = useState(false);
-  const update = (k, value) => set((old) => ({ ...old, [k]: value, ...(k === "start" && old.end < value ? {end: value} : {}) }));
+  const update = (k, value) =>
+    set((old) => ({
+      ...old,
+      [k]: value,
+      ...(k === "start" && old.end < value ? { end: value } : {}),
+    }));
   const input = (
     key,
     label,
@@ -355,6 +360,121 @@ function Request({ r, manager, act, busy, ready }) {
   );
 }
 
+function ConnectGmail({ refresh, ready }) {
+  const [copy, setCopy] = useState("");
+  const [url, setUrl] = useState("");
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const [copied, done] = useState(false);
+  async function prepare() {
+    wait(true);
+    fail("");
+    try {
+      const { data } = await api.post("/mail/setup");
+      try {
+        await navigator.clipboard.writeText(data.script);
+        done(true);
+        setCopy("");
+      } catch {
+        setCopy(data.script);
+      }
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+  async function connect(e) {
+    e.preventDefault();
+    wait(true);
+    fail("");
+    try {
+      await api.post("/mail/connect", { url: url.trim() });
+      setCopy("");
+      setUrl("");
+      await refresh();
+    } catch (e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <details key={String(ready)} className="co-card mail-setup">
+      <summary>
+        {ready ? "Gmail connected · Manage setup" : "Connect Gmail"}
+      </summary>
+      <p>
+        Use pmknexasolutions@gmail.com. The private script sends request and
+        decision emails. Keep the code private because it contains a signing
+        key.
+      </p>
+      <ol className="list-decimal pl-5 space-y-3">
+        <li>
+          <button
+            className="underline text-indigo-700 font-semibold"
+            disabled={busy}
+            onClick={prepare}
+          >
+            {copied ? "Script copied · Copy again" : "Copy setup script"}
+          </button>
+          {copy && (
+            <textarea
+              className="block w-full p-3 mt-2 border rounded-lg"
+              aria-label="Select and copy this private script"
+              readOnly
+              onFocus={(e) => e.target.select()}
+              value={copy}
+            />
+          )}
+        </li>
+        <li>
+          Open{" "}
+          <a
+            className="font-semibold text-indigo-700 underline"
+            href="https://script.google.com/home/projects/create"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google Apps Script
+          </a>{" "}
+          in the manager account. Replace the starter code with the script, then
+          save.
+        </li>
+        <li>
+          Choose <b>Deploy → New deployment → Web app</b>. Set <b>Execute as</b>{" "}
+          to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. The web
+          address must be reachable by DailyFlow. Only signed requests can
+          trigger email.
+        </li>
+        <li>
+          Choose <b>Deploy</b>, review Google’s permissions and authorize
+          sending. Paste the web app URL below.
+        </li>
+      </ol>
+      <form onSubmit={connect} className="flex gap-2 flex-wrap">
+        <input
+          className="flex-1 min-w-0 border border-slate-300 px-3 py-2 rounded-xl"
+          aria-label="Google web app URL"
+          type="url"
+          placeholder="https://script.google.com/macros/s/…/exec"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          required
+        />
+        <button className="co-primary" disabled={busy}>
+          {busy ? "Please wait…" : "Verify connection"}
+        </button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <p>
+        This checks the connection without sending a message. Use Retry email
+        for earlier unsent notifications.
+      </p>
+    </details>
+  );
+}
+
 export function Company({ section }) {
   const { user } = useAuth();
   const [params, changeParams] = useSearchParams();
@@ -433,7 +553,7 @@ export function Company({ section }) {
       res.data.mail && res.data.mail !== accepted
         ? "Saved in DailyFlow. Email delivery is pending."
         : res.data.mail
-          ? "Saved. Resend accepted the email."
+          ? "Saved. Email submitted."
           : "Changes saved.",
     );
   }
@@ -505,11 +625,14 @@ export function Company({ section }) {
       }
     >
       <div className="company">
+        {manager && requests && (
+          <ConnectGmail refresh={refresh} ready={data.mailReady} />
+        )}
         {data && requests && !data.mailReady && (
           <div className="co-note">
             Email is not configured. Requests and decisions are saved here.
             {manager
-              ? " Add the Resend settings on Render, then retry pending emails."
+              ? " Connect the sending mailbox, then retry pending emails."
               : ""}
           </div>
         )}

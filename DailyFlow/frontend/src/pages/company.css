@@ -298,3 +298,16 @@
     display: none;
   }
 }
+.company .mail-setup {
+  display: block;
+  border-left: 4px solid #0762bd;
+  padding: 16px 20px;
+}
+.mail-setup summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #0753a7;
+}
+.mail-setup[open] > * + * {
+  margin-top: 16px;
+}

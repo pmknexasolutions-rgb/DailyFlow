@@ -1,3 +1,5 @@
+import json
+from app.services.mail import signature
 from types import SimpleNamespace
 from test_api import client, auth_header
 from app.routes.company import MANAGER
@@ -12,19 +14,30 @@ LEAVE = dict(kind="Leave", start="2099-04-01", end="2099-04-02", reason="Family 
 
 def test_request_and_decision_emails(client, monkeypatch):
     sent = []
-    monkeypatch.setenv("RESEND_API_KEY", "test")
-    monkeypatch.setenv("RESEND_FROM", "test@example.com")
+    monkeypatch.setenv("DAILYFLOW_MAIL_SECRET", "testing")
 
     def post(url, **kw):
-        sent.append(kw)
-        return SimpleNamespace(ok=True, json=lambda: {"id": "accepted"})
+        assert kw["json"]["mac"] == signature(kw["json"]["payload"])
+        msg = json.loads(kw["json"]["payload"])
+        if not msg.get("check"):
+            sent.append(msg)
+        return SimpleNamespace(ok=True, json=lambda: {
+            "ok": True, "proof": signature("confirmed:" + msg["nonce"])})
 
-    monkeypatch.setattr("app.routes.company.requests.post", post)
+    monkeypatch.setattr("app.services.mail.requests.post", post)
+    assert client.post("/api/mail/setup", headers=ADMIN).status_code == 403
+    assert client.post("/api/mail/setup", headers=OWNER).json["script"].startswith("//")
+    path = "/api/mail/connect"
+    config = {"url": "https://script.google.com/macros/s/test/exec"}
+    assert client.post(path, headers=MEMBER, json=config).status_code == 403
+    assert client.post(path, headers=OWNER, json={"url": "https://example.org"}).status_code == 400
+    assert client.post(path, headers=OWNER, json=config).status_code == 200
+    assert not sent
     request = client.post(URL, headers=MEMBER, json=dict(LEAVE, email="ignored@example.com"))
     assert request.status_code == 201
-    assert sent[0]["json"]["to"] == [MANAGER]
+    assert sent[0]["to"] == MANAGER
     for text in ("Family event", "Member 1", request.json["id"]):
-        assert text in sent[0]["json"]["text"]
+        assert text in sent[0]["text"]
     assert client.post(URL, headers=MEMBER, json=LEAVE).status_code == 409
     for headers in (OTHER, ADMIN):
         assert client.get(URL, headers=headers).json["items"] == []
@@ -34,22 +47,21 @@ def test_request_and_decision_emails(client, monkeypatch):
     assert client.post(path, headers=OWNER, json=dict(status="Approved")).status_code == 200
     assert client.post(path, headers=OWNER, json=dict(status="Declined")).status_code == 409
     assert len(sent) == 2
-    assert sent[1]["json"]["to"] == ["member1@gmrit.edu.in"]
-    assert "approved" in sent[1]["json"]["text"]
+    assert sent[1]["to"] == "member1@gmrit.edu.in"
+    assert "approved" in sent[1]["text"]
     assert client.get(URL, headers=MEMBER).json["items"][0]["status"] == "Approved"
 
 
 def test_permission_retry(client, monkeypatch):
-    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("DAILYFLOW_MAIL_SECRET", raising=False)
     data = dict(LEAVE, kind="Outside permission", out="13:00", back="12:00")
     assert client.post(URL, headers=MEMBER, json=data).status_code == 400
     r = client.post(URL, headers=MEMBER, json=dict(data, back="15:00"))
     assert r.json["mail"] == "Not configured"
     path = URL + "/" + r.json["id"] + "/retry"
     assert client.post(path, headers=MEMBER).status_code == 403
-    monkeypatch.setenv("RESEND_FROM", "test@example.com")
-    monkeypatch.setenv("RESEND_API_KEY", "test")
-    monkeypatch.setattr("app.routes.company.requests.post", lambda *a, **k: SimpleNamespace(ok=False))
+    monkeypatch.setattr("app.services.mail.endpoint", lambda: "https://example.org")
+    monkeypatch.setattr("app.services.mail.requests.post", lambda *a, **k: SimpleNamespace(ok=False, json=lambda: {}))
     assert client.post(path, headers=OWNER).json["mail"] == "Unconfirmed"
     assert client.get(URL, headers=OWNER).json["items"][0]["back"] == "15:00"
 
