@@ -3,6 +3,7 @@ import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
+  CalendarCheck2,
   Network,
   LayoutDashboard,
   ListTodo,
@@ -25,14 +26,15 @@ export function DashboardLayout({ children, title, subtitle, action }) {
 
   const navItems = isAdmin
     ? [
-        { to: adminBase, label: "Monitoring Overview", icon: LayoutDashboard, end: true },
-        { to: `${adminBase}/tasks`, label: "Tasks & Assignment", icon: ListTodo },
-        { to: `${adminBase}/reports`, label: "Reports & Activity", icon: BarChart3 },
-        { to: `${adminBase}/members`, label: "Users & Members", icon: Users },
+        { to: adminBase, label: "Overview", icon: LayoutDashboard, end: true },
+        { to: `${adminBase}/tasks`, label: "Tasks", icon: ListTodo },
+        { to: `${adminBase}/reports`, label: "Reports", icon: BarChart3 },
+        { to: `${adminBase}/members`, label: "People", icon: Users },
       ]
-    : [{ to: "/member", label: "My Dashboard", icon: LayoutDashboard, end: true }];
+    : [{ to: "/member", label: "My dashboard", icon: LayoutDashboard, end: true }];
 
-  navItems.push({ to: "/teams", label: isAdmin ? "Team Management" : "My team", icon: Network });
+  navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
+  navItems.push({ to: "/attendance", label: user.role === "admin" ? "Attendance" : "My attendance", icon: CalendarCheck2 });
 
   const handleLogout = async () => {
     await logout();
@@ -61,6 +63,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
       </div>
 
       <nav className="flex-1 p-3 space-y-1">
+        <p className="px-3.5 pb-3 text-[10px] font-bold uppercase tracking-[.18em] text-blue-200">Workspace</p>
         {navItems.map((item) => {
           const Icon = item.icon;
           return (

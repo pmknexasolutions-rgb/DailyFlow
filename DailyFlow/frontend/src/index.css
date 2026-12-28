@@ -72,3 +72,27 @@ button:not(:disabled),select {cursor:pointer}
  .workspace header h1{white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){.team-card,.access-form button{transition:none;transform:none!important}}
+
+/* PMK workspace */
+.pmk-sidebar {background:linear-gradient(168deg,#073e81,#072650 72%);color:white;border:none}
+.pmk-sidebar>div:first-child{background:white;border-bottom:4px solid #82d65b}
+.pmk-sidebar .pmk{width:92px}
+.pmk-sidebar nav a{color:#d8e9ff;font-weight:500}
+.pmk-sidebar nav a:hover{background:#ffffff16;color:white}
+.pmk-sidebar nav a[aria-current=page]{background:#fff;color:#084691;font-weight:650;box-shadow:inset 5px 0 #7ed653}
+.pmk-sidebar nav a[aria-current=page] svg{color:#0860bb}
+.pmk-sidebar>div:last-child{background:#071f4552;border-color:#ffffff20}
+.pmk-sidebar>div:last-child p{color:white}
+.pmk-sidebar>div:last-child p+p{color:#bbd0eb}
+.pmk-sidebar>div:last-child button{background:transparent;border-color:#ffffff38;color:white}
+.pmk-sidebar>div:last-child button:hover{background:#ffffff14}
+.workspace{background:linear-gradient(175deg,#eaf2fb,#f6f9fc 560px)}
+.workspace header{box-shadow:0 2px 12px #09295106}
+.workspace main .pmk-summary,.register-top{background:radial-gradient(ellipse 60% 140% at 108% 120%,#69c960,transparent 65%),linear-gradient(116deg,#072e65,#075ab2 75%,#00899c);color:white}
+.pmk-summary h2,.pmk-summary p strong{color:white}
+.pmk-summary p{color:#dceeff}
+.pmk-summary h2{letter-spacing:-.035em}
+.brand-art{background:radial-gradient(ellipse at 110% 106%,#7ed957,transparent 43%),linear-gradient(146deg,#052856,#054eae 68%,#0095af)}
+.access-logo .pmk{width:148px}
+.access-form button[type=submit]{background:linear-gradient(110deg,#064790,#0762bd);border-bottom:3px solid #7cd451}
+@media(max-width:800px){.access-logo .pmk{width:108px}.access{border-image:linear-gradient(90deg,#064da5 60%,#7cd451 60%) 1}}

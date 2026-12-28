@@ -462,3 +462,38 @@ def test_member_isolation_and_assigned_task_visibility(client):
     assert client.get(f"/api/tasks/{task_id}/feedback", headers=auth_header("token-member-2")).status_code == 403
     assert client.get("/api/members", headers=auth_header("token-member-2")).status_code == 403
     assert client.get("/api/members/mem-1", headers=auth_header("token-member-2")).status_code == 403
+
+
+def test_attendance_privacy_and_corrections(client):
+    url = "/api/attendance/2026-01-11"
+    month = "/api/attendance?month=2026-01"
+    admin = {"Authorization": "Bearer token-manager"}
+    member = {"Authorization": "Bearer token-member-1"}
+    marks = {"mem-1": "Present", "mem-2": "Absent", "mgr-1": "Half day"}
+    data = dict(version=0, changes=marks)
+    assert client.put(url, json=data).status_code == 401
+    assert client.put(url, headers=member, json=data).status_code == 403
+    assert client.put(url, headers=admin, json=data).status_code == 200
+    assert client.put(url, headers=admin, json=data).status_code == 409
+    own = client.get(month + "&uid=mem-2", headers=member).json
+    assert [p["uid"] for p in own["people"]] == ["mem-1"]
+    assert own["days"] == {"2026-01-11": {"marks": {"mem-1": "Present"}}}
+    edit = dict(version=1, changes={"mem-1": "Unmarked", "mem-2": "On leave"})
+    result = client.put(url, headers=admin, json=edit)
+    assert result.json["marks"] == {"mem-2": "On leave", "mgr-1": "Half day"}
+    assert client.get(month, headers=member).json["days"] == {}
+    assert len(client.get(month, headers=admin).json["people"]) == 16
+
+
+def test_attendance_validation(client):
+    admin = {"Authorization": "Bearer token-manager"}
+    url = "/api/attendance/2026-01-11"
+    users = firebase_service.db.collection("users")
+    users.document("mem-2").update({"isActive": False})
+    for changes in ({"mem-2": "Present"}, {"mem-1": "Invalid"}, {"unknown": "Present"}):
+        assert client.put(url, headers=admin, json=dict(version=0, changes=changes)).status_code == 400
+    data = dict(version=0, changes={"mem-1": "Present"})
+    for day in ("9999-12-31", "2026-02-30"):
+        assert client.put("/api/attendance/" + day, headers=admin, json=data).status_code == 400
+    users.document("mgr-1").update({"role": "manager"})
+    assert client.put(url, headers=admin, json=data).status_code == 403

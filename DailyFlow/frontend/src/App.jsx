@@ -1,3 +1,4 @@
+import { Attendance } from "./pages/Attendance";
 import { Teams } from "./pages/Teams";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -23,6 +24,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />
           <Route path="/teams/:tid?/:pid?" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage initialMode="member" />} />

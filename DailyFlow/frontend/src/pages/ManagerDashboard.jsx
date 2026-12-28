@@ -120,7 +120,7 @@ export function ManagerDashboard() {
 
   return (
     <DashboardLayout
-      title="Admin Monitoring Dashboard"
+      title="Workspace overview"
       subtitle={
         lastSyncedAt
           ? `Live auto-refresh · Last synced ${lastSyncedAt.toLocaleTimeString()}`
@@ -169,7 +169,7 @@ export function ManagerDashboard() {
       ) : (
         <div className="space-y-6">
           {/* Team Progress Hero Strip */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
+          <div className="pmk-summary bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold">

@@ -68,3 +68,9 @@ Enable Firebase Email/Password and Firestore. New uploads require only Firestore
 - Modified — `frontend/src/pages/MemberDashboard.jsx`
 - Modified — `frontend/src/pages/TaskDetailPage.jsx`
 - New — `frontend/src/pages/Teams.jsx`
+
+## Attendance
+
+Open Attendance as an admin, choose a date in India Standard Time, select each person's status and save changes. Choose Unmarked to clear an entry. Click a name for the monthly calendar. All active accounts appear, including admins and people without teams. New dates start unmarked. Future dates cannot be edited.
+
+My attendance shows only the signed-in person's history. Only the exact admin role can edit. Legacy managers have read-only access to their own attendance. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
