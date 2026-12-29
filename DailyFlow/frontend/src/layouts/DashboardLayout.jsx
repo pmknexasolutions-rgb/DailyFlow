@@ -38,7 +38,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
   navItems.push({ to: "/attendance", label: "Attendance", icon: CalendarCheck2 });
   navItems.push({to:"/requests", label:"Leave & permissions", icon:CalendarClock}, {to:"/showcase", label:"Company projects", icon:BookOpen});
-  if (user.role === "member") navItems.push({to:"/member/password", label:"Change password", icon:KeyRound});
+  if (isAdmin || user.role === "member") navItems.push({to:isAdmin ? "/admin/password" : "/member/password", label:"Change password", icon:KeyRound});
   if (user.role === "admin") navItems.push({to:"/directory", label:"Directory", icon:ContactRound});
 
   const handleLogout = async () => {

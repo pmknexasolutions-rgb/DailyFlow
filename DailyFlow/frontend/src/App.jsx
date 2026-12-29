@@ -35,6 +35,7 @@ export default function App() {
           <Route path="/manager/login" element={<LoginPage initialMode="admin" />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/admin/password" element={<ProtectedRoute allowedRole="admin"><ChangePassword /></ProtectedRoute>} />
           <Route path="/member/password" element={<ProtectedRoute allowedRole="member"><ChangePassword /></ProtectedRoute>} />
 
           {/* Admin Routes */}

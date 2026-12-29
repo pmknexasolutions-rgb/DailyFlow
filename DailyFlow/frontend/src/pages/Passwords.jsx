@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { Mail } from "lucide-react";
 import { AccessLayout } from "../components/Brand";
+import { isAdminRole } from "../components/ProtectedRoute";
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useAuth } from "../context/AuthContext";
 import { auth } from "../services/firebase";
@@ -55,6 +56,7 @@ export function ForgotPassword() {
 
 export function ChangePassword() {
   const {user} = useAuth();
+  const admin = isAdminRole(user.role);
   const [busy, wait] = useState(false);
   const [error, fail] = useState("");
   const [done, finish] = useState(false);
@@ -70,10 +72,10 @@ export function ChangePassword() {
     fail("");
     try {
       const account = auth?.currentUser;
-      if (!account || account.uid !== user.uid || user.role !== "member") throw Error();
+      if (!account || account.uid !== user.uid || (!admin && user.role !== "member")) throw Error();
       await reauthenticateWithCredential(account,EmailAuthProvider.credential(account.email,current));
       const profile = (await authApi.profile()).data.user;
-      if (profile.role !== "member" || profile.uid !== account.uid || auth.currentUser !== account) throw Error();
+      if (profile.role !== user.role || profile.uid !== account.uid || auth.currentUser !== account) throw Error();
       await updatePassword(account,next);
       form.reset();
       finish(true);
@@ -87,7 +89,7 @@ export function ChangePassword() {
       }[err.code] || "Could not confirm the change. Sign in again and check your account.");
     } finally {wait(false);}
   }
-  return <DashboardLayout title="Change password" subtitle="Member account security">
+  return <DashboardLayout title="Change password" subtitle={admin ? "Admin account security" : "Member account security"}>
     <section className="mx-auto max-w-lg space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="break-words font-semibold">{user.email}</h2>
       {done ? <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-900">Password changed. Use your new password next time you sign in.</p> :
@@ -101,7 +103,7 @@ export function ChangePassword() {
           {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
           <button type="submit" disabled={busy} className={button}>{busy?"Updating…":"Save new password"}</button>
         </form>}
-      <Link to="/member" className={link}>{done?"Back to dashboard":"Cancel"}</Link>
+      <Link to={admin ? "/admin" : "/member"} className={link}>{done?"Back to dashboard":"Cancel"}</Link>
     </section>
   </DashboardLayout>;
 }
