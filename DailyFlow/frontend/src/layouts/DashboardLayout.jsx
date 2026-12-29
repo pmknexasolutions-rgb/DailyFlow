@@ -38,7 +38,6 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
   navItems.push({ to: "/attendance", label: "Attendance", icon: CalendarCheck2 });
   navItems.push({to:"/requests", label:"Leave & permissions", icon:CalendarClock}, {to:"/showcase", label:"Company projects", icon:BookOpen});
-  if (isAdmin || user.role === "member") navItems.push({to:isAdmin ? "/admin/password" : "/member/password", label:"Change password", icon:KeyRound});
   if (user.role === "admin") navItems.push({to:"/directory", label:"Directory", icon:ContactRound});
 
   const handleLogout = async () => {
@@ -67,7 +66,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
         </button>
       </div>
 
-      <nav className="flex-1 p-3 space-y-1">
+      <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-1">
         <p className="px-3.5 pb-3 text-[10px] font-bold uppercase tracking-[.18em] text-blue-200">Workspace</p>
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -92,15 +91,26 @@ export function DashboardLayout({ children, title, subtitle, action }) {
         })}
       </nav>
 
-      <div className="p-4 border-t border-slate-100">
+      <div className="shrink-0 p-4 border-t border-slate-100">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-sm shrink-0">
             {(user?.name || "U").slice(0, 2).toUpperCase()}
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-slate-900 truncate">{user?.name}</p>
             <p className="text-xs text-slate-500 truncate">{user?.email}</p>
           </div>
+          {(isAdmin || user.role === "member") && (
+            <NavLink
+              to={isAdmin ? "/admin/password" : "/member/password"}
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Change password"
+              title="Change password"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/5 text-blue-100 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 aria-[current=page]:bg-white aria-[current=page]:text-blue-800 lg:size-9"
+            >
+              <KeyRound size={17} aria-hidden="true" />
+            </NavLink>
+          )}
         </div>
         <button
           type="button"
