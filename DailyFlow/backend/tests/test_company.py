@@ -127,3 +127,12 @@ def test_google_denied(client, monkeypatch):
     response = client.post("/api/mail/connect", headers=OWNER,
                            json={"url":"https://script.google.com/macros/s/test/exec"})
     assert "Google denied access" in response.json["error"]
+
+
+def test_missing_web_handler(client, monkeypatch):
+    monkeypatch.setenv("DAILYFLOW_MAIL_SECRET", "local-test")
+    monkeypatch.setattr("app.services.mail.requests.post", lambda *a, **k: SimpleNamespace(
+        status_code=200, text="<html>Script function not found: doPost</html>"))
+    response = client.post("/api/mail/connect", headers=OWNER,
+                           json={"url":"https://script.google.com/macros/s/test/exec"})
+    assert response.status_code == 400 and "doPost" in response.json["error"]

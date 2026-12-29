@@ -85,6 +85,8 @@ Admins can delete a task from its team project or the Tasks list. This also remo
 
 Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Attendance stays under separate admin control.
 
+For a deployed web app, choose Connect Gmail → Web app URL. Paste the Google Apps Script URL ending in /exec and verify. If doPost is missing, use Copy web app script, replace the entire Code.gs file and deploy a new version. A successful connection replaces the previous method. Remove the old timer if switching from the private script.
+
 The manager opens Leave & permissions → Connect Gmail → Copy private script. Create a new standalone Apps Script project under the manager Google account. Replace all starter code and save. Select connectDailyFlow, run once and review the requested permissions. Keep the project private. No web app deployment is needed. After the execution log confirms setup, use Check connection in DailyFlow. Retry email queues a previously unsent decision. New messages are checked every five minutes. Submitted means MailApp accepted the message.
 
 Remove the checkDailyFlow trigger in Google Apps Script to stop checks. To invalidate old script credentials, rotate DAILYFLOW_MAIL_SECRET on Render, redeploy, then repeat setup. Archive any unused public Gmail web app deployment.

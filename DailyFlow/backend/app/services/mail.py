@@ -1,6 +1,7 @@
 """Send signed notifications to the manager's Google Apps Script web app."""
 import base64
 import hmac
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -53,7 +54,12 @@ def submit(url, message, checking=False):
         response = requests.post(url, timeout=(3, 12),
                                  json={"payload": payload, "mac": signature(payload)})
         if checking and getattr(response, "status_code", 0) in (401, 403):
-            raise ConnectionError("Google denied access. Use the private Gmail setup above.")
+            raise ConnectionError("Google denied access to this web app. Check its access settings or select Private script.")
+        if checking and "Script function not found: doPost" in getattr(response, "text", ""):
+            raise ConnectionError(
+                "Google could not find doPost. Copy the web app script below, replace all of Code.gs, "
+                "save and deploy a new version. Then verify this URL again."
+            )
         result = response.json()
         return (response.ok and isinstance(result, dict) and result.get("ok") is True
                 and hmac.compare_digest(signature("confirmed:" + nonce), result.get("proof", "")))
@@ -91,18 +97,23 @@ def private_script():
     return source.replace("__WORKER_KEY__", token)
 
 
+def revoked(instance):
+    # Reject the exposed worker identifier without storing the credential.
+    return hashlib.sha256(instance.encode()).hexdigest() == "91d96afc20d1e5ab2d089defca94d9c4f1d90b8c29010fda30c7afcaed967447"
+
+
 def private_active():
     if not secret():
         return False
     data = setting().get().to_dict() or {}
-    return bool(data.get("worker") and data.get("lastSeen", 0) > time.time() - 1200)
+    return bool(data.get("worker") and not revoked(data["worker"]) and data.get("lastSeen", 0) > time.time() - 1200)
 
 
 def authorize_worker(auth, action):
     if not secret() or not auth.startswith("Bearer "):
         return False
     instance, _, key = auth[7:].partition(".")
-    if not re.fullmatch("[0-9a-f]{32}", instance) or not hmac.compare_digest(
+    if not re.fullmatch("[0-9a-f]{32}", instance) or revoked(instance) or not hmac.compare_digest(
             key.encode(), signature("private:" + instance).encode()):
         return False
     ref = setting()

@@ -362,16 +362,51 @@ function Request({ r, manager, act, busy, ready }) {
 
 function ConnectGmail({ refresh, ready }) {
   const [copy, setCopy] = useState("");
-
+  const [web, setWeb] = useState(true);
+  const [url, setUrl] = useState("");
+  const [verified, setVerified] = useState(false);
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [copied, done] = useState(false);
+  function select(useWeb) {
+    setWeb(useWeb);
+    fail("");
+    done(false);
+    setCopy("");
+  }
+  async function verify(event) {
+    event.preventDefault();
+    if (busy) return;
+    const clean = url.trim();
+    setVerified(false);
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec$/.test(clean)) {
+      fail("Paste the Web app URL ending in /exec from Manage deployments. The Library URL and deployment ID won’t work.");
+      return;
+    }
+    if (ready && !window.confirm("Replace the active Gmail connection if this URL verifies?")) return;
+    wait(true);
+    fail("");
+    try {
+      const result = await api.post("/mail/connect", {url:clean});
+      if (!result.data.connected) {
+        fail("DailyFlow could not verify the deployment.");
+        return;
+      }
+      setVerified(true);
+      setUrl("");
+      await refresh();
+    } catch(e) {
+      fail(message(e));
+    } finally {
+      wait(false);
+    }
+  }
   async function prepare() {
     wait(true);
     fail("");
     try {
-      const { data } = await api.post("/mail/setup", { private: true });
-      if (!data.script?.includes("function connectDailyFlow()")) {
+      const { data } = await api.post("/mail/setup", { private: !web });
+      if (!data.script?.includes(web ? "function doPost(" : "function connectDailyFlow()")) {
         fail("Server update in progress. Please retry in a minute.");
         return;
       }
@@ -393,11 +428,32 @@ function ConnectGmail({ refresh, ready }) {
       <summary>
         {ready ? "Gmail connected · Manage setup" : "Connect Gmail"}
       </summary>
-      <p>
-        Use pmknexasolutions@gmail.com. The private script sends request and
-        decision emails. Keep the code private because it contains a signing
-        key.
-      </p>
+      <div className="co-tabs" role="group" aria-label="Gmail connection method">
+        <button aria-pressed={web} disabled={busy} onClick={()=>select(true)}>Web app URL</button>
+        <button aria-pressed={!web} disabled={busy} onClick={()=>select(false)}>Private script</button>
+      </div>
+      <p>Use pmknexasolutions@gmail.com. Keep the script code private.</p>
+      {web ? <>
+        <form onSubmit={verify} className="grid gap-3">
+          <label htmlFor="gmail-url" className="font-semibold">Google Apps Script web app URL</label>
+          <input id="gmail-url" className="min-w-0 w-full border border-slate-300 px-3 py-3 rounded-xl" type="url"
+            placeholder="https://script.google.com/macros/s/…/exec" required
+            value={url} disabled={busy} autoComplete="off"
+            onChange={e=>{setUrl(e.target.value); fail(""); setVerified(false)}}/>
+          <button className="co-primary justify-self-start" disabled={!url.trim() || busy}>
+            {busy ? "Checking…" : "Verify connection"}
+          </button>
+        </form>
+        {verified && ready && <p role="status">Web app verified. Gmail is connected.</p>}
+        <p>Verification sends no email. Use the URL from Apps Script → Deploy → Manage deployments → Web app.</p>
+        {error && <p role="alert">{error}</p>}
+        <details open={error.includes("doPost") || undefined}>
+          <summary>Need the web app script?</summary>
+          <p>Replace all the code in Code.gs, including myFunction. Save, then choose Deploy → Manage deployments → Edit → New version → Deploy. Run as the manager with Anyone access. Keep the editor private.</p>
+          <button className="underline text-indigo-700" disabled={busy} onClick={prepare}>{copied?"Web app script copied · Copy again":"Copy web app script"}</button>
+          {copy && <textarea readOnly aria-label="Web app script" className="w-full" onFocus={e=>e.target.select()} value={copy}/>}
+        </details>
+      </> : <>
       <ol className="list-decimal pl-5 space-y-3">
         <li>
           <button
@@ -430,8 +486,10 @@ function ConnectGmail({ refresh, ready }) {
         wait(false);
         if(!ready) fail("If this still shows Connect Gmail, check the execution log in Apps Script.");
       }}>Check connection</button>
-      {error && <p role="alert">{error}</p>}
-      <p>New messages are checked every five minutes. Use Retry email once for previously unsent decisions. Keep this script private.</p>
+      <p>New messages are checked every five minutes.</p>
+      </>}
+      {!web && error && <p role="alert">{error}</p>}
+      {ready && <p>Use Retry email for previously unsent decisions.</p>}
     </details>
   );
 }
