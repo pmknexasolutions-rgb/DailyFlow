@@ -73,7 +73,7 @@ Enable Firebase Email/Password and Firestore. New uploads require only Firestore
 
 Open Attendance as an admin, choose a date in India Standard Time, select each person's status and save changes. Choose Unmarked to clear an entry. Click a name for the monthly calendar. All active accounts appear, including admins and people without teams. New dates start unmarked. Future dates cannot be edited.
 
-Members see their own attendance. Leads can view the team register and edit other active teammates. Admins can edit across teams and mark the leads. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
+Members see their own attendance. Leads can view the team register and mark attendance for themselves and their active teammates. Admins can edit across teams and mark the leads. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
 
 Choose Weekly for Monday through Sunday or Monthly for a calendar month. The date picker selects the period. The arrows move one period at a time. Totals count calendar days up to today for the current roster. Unmarked is separate from absence. Members see only their own totals.
 

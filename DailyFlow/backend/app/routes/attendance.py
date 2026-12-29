@@ -37,10 +37,9 @@ def read_month():
 
     admin = g.current_user.get("role") == "admin"
     team = None if admin else led_team()
-    uid = g.current_user["uid"]
     users = roster() if admin or team else [g.current_user]
     people = [dict(uid=p["uid"], name=p.get("name"), email=p.get("email"),
-                   editable=admin or bool(team and p["uid"] != uid))
+                   editable=admin or bool(team))
               for p in users if not team or p["uid"] in team["memberIds"]]
     visible = {p["uid"] for p in people}
     days = {}
@@ -104,8 +103,8 @@ def update_day(day):
     active = {p["uid"] for p in roster()}
     if team:
         active.intersection_update(team["memberIds"])
-        if any(uid not in active or uid == g.current_user["uid"] for uid in changes):
-            return jsonify(error="You can mark attendance only for your teammates."), 403
+        if not active.issuperset(changes):
+            return jsonify(error="You can mark attendance only for your own team."), 403
     if any(uid not in active or status not in STATUSES for uid, status in changes.items()):
         return jsonify(error="Invalid person or status. Refresh the roster."), 400
 

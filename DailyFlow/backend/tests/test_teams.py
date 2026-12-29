@@ -202,19 +202,24 @@ def test_lead_attendance_scope(client):
     def mark(who, uid, version):
         return client.put(path, headers=who, json=dict(version=version, changes={uid:"Present"}))
     assert mark(ADMIN,"mem-3",0).status_code == 200
-    assert mark(TWO,"mem-2",1).status_code == 403
+    assert mark(ONE,"mem-1",1).status_code == 403
     assert mark(TWO,"mem-3",1).status_code == 403
     assert mark(ONE,"mem-2",1).status_code == 403
     assert mark(TWO,"mem-1",1).json["marks"] == {"mem-1":"Present"}
     month = client.get("/api/attendance?month=2026-01",headers=TWO).json
     assert month["teamName"] == "Marketing"
-    assert {p["uid"] for p in month["people"] if p["editable"]} == {"mem-1"}
+    assert {p["uid"] for p in month["people"] if p["editable"]} == {"mem-1","mem-2"}
     assert month["days"]["2026-01-15"]["marks"] == {"mem-1":"Present"}
-    assert mark(ADMIN,"mem-2",2).status_code == 200
+    assert mark(TWO,"mem-2",2).json["marks"] == {"mem-1":"Present","mem-2":"Present"}
+    assert client.put(path,headers=TWO,json=dict(version=3,changes={"mem-2":"Absent","mem-3":"Present"})).status_code == 403
+    assert mark(ADMIN,"mem-2",3).status_code == 200
     assert client.put("/api/teams/marketing",headers=ADMIN,json=dict(
         version=1,name="Marketing",memberIds=["mem-1","mem-2"],leaderId="mem-1")).status_code == 200
-    assert mark(TWO,"mem-1",3).status_code == 403
-    assert mark(ONE,"mem-2",3).status_code == 200
+    assert mark(TWO,"mem-2",4).status_code == 403
+    assert mark(ONE,"mem-2",4).status_code == 200
+    firebase_service.db.collection("leave_requests").document("approved").set(dict(
+        kind="Leave",status="Approved",uid="mem-1",start="2026-01-15",end="2026-01-15"))
+    assert mark(ONE,"mem-1",5).status_code == 409
 
 
 def test_lead_assignments(client):

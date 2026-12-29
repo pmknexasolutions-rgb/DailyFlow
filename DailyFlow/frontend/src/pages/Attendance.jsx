@@ -285,7 +285,7 @@ export function Attendance() {
         admin
           ? "Daily register for all active accounts"
           : data?.teamName
-            ? data.teamName + " · Mark your teammates’ attendance. An admin marks yours."
+            ? data.teamName + " · Mark attendance for yourself and your team."
             : "Your team lead or an admin can update attendance"
       }
     >
