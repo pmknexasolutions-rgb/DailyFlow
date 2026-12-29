@@ -89,3 +89,41 @@ def test_contacts(client):
         path = url + "/" + client.post(url, headers=ADMIN, json=data).json["id"]
         assert client.put(path, headers=ADMIN, json=dict(data, detail="Studio")).status_code == 200
     assert len(client.get(url, headers=OWNER).json["items"]) == 4
+
+
+def test_private_mail(client, monkeypatch):
+    monkeypatch.setenv("DAILYFLOW_MAIL_SECRET", "local-test")
+    path = "/api/mail/worker"
+    setup = "/api/mail/setup"
+    assert client.post(setup, headers=ADMIN, json={"private": True}).status_code == 403
+    script = client.post(setup, headers=OWNER, json={"private": True}).json["script"]
+    token = script.split('DAILYFLOW_TOKEN = "')[1].split('"')[0]
+    worker = auth_header(token)
+    def call(action, **kwargs):
+        return client.post(path, headers=worker, json=dict(action=action, **kwargs))
+    assert call("poll").status_code == 403
+    assert client.post(path, headers=MEMBER, json=dict(action="install")).status_code == 403
+    assert call("install").status_code == 200
+    assert call("poll").json["jobs"] == []
+    req = client.post(URL, headers=MEMBER, json=LEAVE).json
+    assert req["mail"] == "Queued"
+    job = call("poll").json["jobs"][0]
+    assert job["to"] == MANAGER and LEAVE["reason"] in job["text"]
+    assert call("sent", id=job["id"]).status_code == 200
+    assert call("poll").json["jobs"] == []
+    client.post(URL + "/" + req["id"] + "/decision", headers=OWNER, json={"status":"Approved"})
+    call("sent", id=job["id"])
+    decision = call("poll").json["jobs"][0]
+    assert decision["to"] == "member1@gmrit.edu.in" and "approved" in decision["text"]
+    call("failed", id=decision["id"])
+    assert client.post(URL + "/" + req["id"] + "/retry", headers=OWNER).json["mail"] == "Queued"
+    call("sent", id=decision["id"])
+    assert call("poll").json["jobs"] == []
+
+
+def test_google_denied(client, monkeypatch):
+    monkeypatch.setenv("DAILYFLOW_MAIL_SECRET", "local-test")
+    monkeypatch.setattr("app.services.mail.requests.post", lambda *a, **k: SimpleNamespace(status_code=403))
+    response = client.post("/api/mail/connect", headers=OWNER,
+                           json={"url":"https://script.google.com/macros/s/test/exec"})
+    assert "Google denied access" in response.json["error"]

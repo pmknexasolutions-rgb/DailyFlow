@@ -85,9 +85,9 @@ Admins can delete a task from its team project or the Tasks list. This also remo
 
 Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Attendance stays under separate admin control.
 
-The manager opens Leave & permissions → Connect Gmail. Copy the private setup script and open Google Apps Script with the manager account. Replace the starter code and save. Deploy as a web app executing as the manager, with access set to Anyone so the backend can call the signed endpoint. Approve Google's permissions, paste the /exec URL into DailyFlow and choose Verify connection. Verification checks the sender and signature without sending mail. Do not publish the script source or share the editor project. Use Retry email for previous unsent requests or decisions. Submitted means the mail service accepted the message.
+The manager opens Leave & permissions → Connect Gmail → Copy private script. Create a new standalone Apps Script project under the manager Google account. Replace all starter code and save. Select connectDailyFlow, run once and review the requested permissions. Keep the project private. No web app deployment is needed. After the execution log confirms setup, use Check connection in DailyFlow. Retry email queues a previously unsent decision. New messages are checked every five minutes. Submitted means MailApp accepted the message.
 
-The signing secret lives on Render as DAILYFLOW_MAIL_SECRET. To rotate it, replace the secret with a new random value, redeploy the backend and repeat setup with a new script. Archive the old Google deployment.
+Remove the checkDailyFlow trigger in Google Apps Script to stop checks. To invalidate old script credentials, rotate DAILYFLOW_MAIL_SECRET on Render, redeploy, then repeat setup. Archive any unused public Gmail web app deployment.
 
 ## Company projects and directory
 

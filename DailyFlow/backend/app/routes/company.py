@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 from uuid import uuid4
 
-from app.services.mail import configured, send_notification, connect, setup_script
+from app.services.mail import authorize_worker, private_script, configured, send_notification, connect, setup_script
 from flask import Blueprint, abort, g, request
 from werkzeug.exceptions import BadRequest
 
@@ -120,7 +120,7 @@ def directory(key=None):
         detail=field("detail", 160, False)))
 
 
-def notify(ref, record):
+def email_fields(record, key):
     """Only email the configured manager or the original requester's saved address."""
     pending = record["status"] == "Pending"
     kind = record["kind"]
@@ -128,7 +128,7 @@ def notify(ref, record):
     if record["out"]:
         when += f" ({record['out']} to {record['back']} IST)"
     recipient = MANAGER if pending else record["email"]
-    link = f"{APP}/requests?request={ref.id}"
+    link = f"{APP}/requests?request={key}"
     if pending:
         subject = f"DailyFlow · New {kind.lower()} request"
         text = (f"{record['name']} ({record['email']}) requested {kind.lower()}.\n"
@@ -139,13 +139,13 @@ def notify(ref, record):
         subject = f"DailyFlow · {kind} request {status}"
         text = (f"Hello {record['name']},\n\nYour manager has {status} your "
                 f"{kind.lower()} request.\nWhen: {when}\n\nView request:\n{link}")
-    return send_notification(recipient, subject, text, ref.id + "-" + record["status"])
+    return recipient, subject, text
 
 
 def deliver(ref, record):
     field_name = "requestMail" if record["status"] == "Pending" else "decisionMail"
-    result = notify(ref, record)
-    ref.update({field_name: result})
+    result = send_notification(*email_fields(record, ref.id), ref.id + "-" + record["status"])
+    ref.update({field_name: result, "awaitingMail": result == "Queued"})
     return {"id": ref.id, "mail": result}
 
 
@@ -229,7 +229,7 @@ def retry(key):
 def mail_setup():
     if not manager():
         abort(403)
-    script = setup_script()
+    script = private_script() if (request.get_json(silent=True) or {}).get("private") else setup_script()
     if not script:
         return {"error": "Mail setup is unavailable. Check server configuration."}, 503
     return {"script": script}
@@ -240,6 +240,44 @@ def mail_setup():
 def mail_connect():
     if not manager():
         abort(403)
-    if not connect(field("url", 512)):
-        return {"error": "Check the /exec URL, manager account, deployed script and Anyone access."}, 400
+    try:
+        ok = connect(field("url", 512))
+    except ConnectionError as exc:
+        return {"error": str(exc)}, 400
+    if not ok:
+        return {"error": "Google did not confirm the signed request. Use the private Gmail setup."}, 400
     return {"connected": True}
+
+
+@company.post("/mail/worker")
+def mail_worker():
+    action = field("action", 12)
+    if not authorize_worker(request.headers.get("Authorization", ""), action):
+        abort(403)
+    if action == "install":
+        return {"connected": True}
+    records = collection("leave_requests")
+    if action == "poll":
+        jobs = []
+        for doc in records.where("awaitingMail", "==", True).stream():
+            record = doc.to_dict()
+            to, subject, text = email_fields(record, doc.id)
+            if not re.fullmatch(r"[^\s@,;<>]+@[^\s@,;<>]+", to):
+                continue
+            jobs.append(dict(id=doc.id + "-" + record["status"], to=to, subject=subject, text=text))
+            if len(jobs) == 10:
+                break
+        return {"jobs": jobs}
+    if action not in ("sent", "failed"):
+        abort(400)
+    key, _, status = field("id", 55).partition("-")
+    if not re.fullmatch("[a-f0-9]{32}", key):
+        abort(400)
+    ref = records.document(key)
+    snap = ref.get()
+    record = snap.to_dict() or {}
+    if record.get("status") == status and record.get("awaitingMail"):
+        name = "requestMail" if status == "Pending" else "decisionMail"
+        ref.update({name: "Submitted" if action == "sent" else "Failed", "awaitingMail": False},
+                   option=fs.db.write_option(last_update_time=snap.update_time))
+    return {"ok": True}

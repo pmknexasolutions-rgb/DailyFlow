@@ -336,7 +336,7 @@ function Request({ r, manager, act, busy, ready }) {
           {pending ? "Manager" : "Decision"} email ·{" "}
           {mail === accepted ? "Submitted" : mail}
         </p>
-        {manager && ready && mail !== accepted && (
+        {manager && ready && mail !== accepted && mail !== "Queued" && (
           <button disabled={busy} onClick={() => act(r, "retry")}>
             Retry email
           </button>
@@ -362,7 +362,7 @@ function Request({ r, manager, act, busy, ready }) {
 
 function ConnectGmail({ refresh, ready }) {
   const [copy, setCopy] = useState("");
-  const [url, setUrl] = useState("");
+
   const [error, fail] = useState("");
   const [busy, wait] = useState(false);
   const [copied, done] = useState(false);
@@ -370,7 +370,11 @@ function ConnectGmail({ refresh, ready }) {
     wait(true);
     fail("");
     try {
-      const { data } = await api.post("/mail/setup");
+      const { data } = await api.post("/mail/setup", { private: true });
+      if (!data.script?.includes("function connectDailyFlow()")) {
+        fail("Server update in progress. Please retry in a minute.");
+        return;
+      }
       try {
         await navigator.clipboard.writeText(data.script);
         done(true);
@@ -378,21 +382,6 @@ function ConnectGmail({ refresh, ready }) {
       } catch {
         setCopy(data.script);
       }
-    } catch (e) {
-      fail(message(e));
-    } finally {
-      wait(false);
-    }
-  }
-  async function connect(e) {
-    e.preventDefault();
-    wait(true);
-    fail("");
-    try {
-      await api.post("/mail/connect", { url: url.trim() });
-      setCopy("");
-      setUrl("");
-      await refresh();
     } catch (e) {
       fail(message(e));
     } finally {
@@ -416,7 +405,7 @@ function ConnectGmail({ refresh, ready }) {
             disabled={busy}
             onClick={prepare}
           >
-            {copied ? "Script copied · Copy again" : "Copy setup script"}
+            {copied ? "Private script copied · Copy again" : "Copy private script"}
           </button>
           {copy && (
             <textarea
@@ -429,48 +418,20 @@ function ConnectGmail({ refresh, ready }) {
           )}
         </li>
         <li>
-          Open{" "}
-          <a
-            className="font-semibold text-indigo-700 underline"
-            href="https://script.google.com/home/projects/create"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Google Apps Script
-          </a>{" "}
-          in the manager account. Replace the starter code with the script, then
-          save.
+          Open <a href="https://script.google.com/home" className="underline text-indigo-700" target="_blank" rel="noopener noreferrer">Apps Script</a> as pmknexasolutions@gmail.com.
+          Choose <b>New project</b>, replace all the starter code with the copied script, and save.
         </li>
-        <li>
-          Choose <b>Deploy → New deployment → Web app</b>. Set <b>Execute as</b>{" "}
-          to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. The web
-          address must be reachable by DailyFlow. Only signed requests can
-          trigger email.
-        </li>
-        <li>
-          Choose <b>Deploy</b>, review Google’s permissions and authorize
-          sending. Paste the web app URL below.
-        </li>
+        <li>In the toolbar, select <b>connectDailyFlow</b> and click <b>Run</b> once. Review the Google permissions before allowing email, scheduled runs and connections to DailyFlow.</li>
+        <li>When the execution log says Connected, return here and click <b>Check connection</b>. No deployment or public URL is required.</li>
       </ol>
-      <form onSubmit={connect} className="flex gap-2 flex-wrap">
-        <input
-          className="flex-1 min-w-0 border border-slate-300 px-3 py-2 rounded-xl"
-          aria-label="Google web app URL"
-          type="url"
-          placeholder="https://script.google.com/macros/s/…/exec"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-        />
-        <button className="co-primary" disabled={busy}>
-          {busy ? "Please wait…" : "Verify connection"}
-        </button>
-      </form>
+      <button className="co-primary" disabled={busy} onClick={async()=>{
+        wait(true);
+        await refresh();
+        wait(false);
+        if(!ready) fail("If this still shows Connect Gmail, check the execution log in Apps Script.");
+      }}>Check connection</button>
       {error && <p role="alert">{error}</p>}
-      <p>
-        This checks the connection without sending a message. Use Retry email
-        for earlier unsent notifications.
-      </p>
+      <p>New messages are checked every five minutes. Use Retry email once for previously unsent decisions. Keep this script private.</p>
     </details>
   );
 }
