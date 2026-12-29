@@ -110,3 +110,33 @@ def test_drive(client,monkeypatch):
     for _ in range(2):
         assert client.post(API+"maintenance",headers=ADDON,json={"operation":"trash"}).json["removed"]==1
     assert files=={}
+
+
+def test_approved_leave_survives_archiving(client,monkeypatch):
+    pair(client,monkeypatch)
+    rid = client.post("/api/requests",headers=MEMBER,json=dict(kind="Leave",
+        start="2099-01-31",end="2099-02-02",reason="Private")).json["id"]
+    def month(m):
+        return client.get("/api/attendance?month="+m,headers=MEMBER).json["days"]
+    assert not month("2099-01")
+    assert client.post(API+"decision",headers=ADDON,json=dict(id=rid,status="Approved")).status_code==200
+    assert month("2099-01")["2099-01-31"]["marks"]=={"mem-1":"On leave"}
+    assert set(month("2099-02"))=={"2099-02-01","2099-02-02"}
+    ref=fs.db.collection("leave_requests").document(rid)
+    ref.update(dict(decidedAt="2020-01-01T00:00:00+00:00",decisionMail="Submitted",awaitingMail=False))
+    monkeypatch.setattr(w,"remote",lambda op,**kw:kw)
+    assert w.archive()["removed"]==1 and not ref.get().exists
+    assert month("2099-02")["2099-02-02"]["marks"]=={"mem-1":"On leave"}
+    assert set(fs.db.collection("attendance_leave").document(rid).get().to_dict())=={"uid","start","end"}
+
+
+def test_approved_leave_protection(client):
+    col=fs.db.collection("leave_requests")
+    for uid,kind,status in [("mem-1","Leave","Approved"),("mem-2","Outside permission","Approved"),
+                            ("mem-3","Leave","Declined")]:
+        col.document(uid).set(dict(uid=uid,kind=kind,status=status,start="2026-01-01",end="2026-01-02"))
+    def put(uid):
+        return client.put("/api/attendance/2026-01-02",headers=MANAGER,json=dict(
+            changes={uid:"Absent"},version=0))
+    assert put("mem-1").status_code==409
+    assert put("mem-2").json["marks"]=={"mem-1":"On leave","mem-2":"Absent"}

@@ -167,6 +167,7 @@ def leave():
     start = field("start", 10)
     end = field("end", 10) if kind == "Leave" else start
     try:
+        start, end = date.fromisoformat(start).isoformat(), date.fromisoformat(end).isoformat()
         if not datetime.now(IST).date() <= date.fromisoformat(start) <= date.fromisoformat(end):
             raise ValueError
     except ValueError:

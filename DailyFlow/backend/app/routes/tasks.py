@@ -8,7 +8,8 @@ from app.services.firebase_service import (
     is_admin_role,
 )
 
-from app.routes.teams import bind_project
+from app.routes.teams import active, bind_project, dates_ok, led_team
+from app.services.firebase_service import utc_now_iso
 
 
 def status_for(progress):
@@ -25,10 +26,50 @@ def _can_access_task(user: dict, task: dict) -> bool:
 
 
 @tasks_bp.route("", methods=["POST"])
-@require_manager
+@require_auth
 def create_task():
-    """Assign a new task to a member (manager only)."""
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return {"error": "Invalid assignment."}, 400
+    if not is_admin_role(g.current_user.get("role")):
+        return delegate(body)
+    return manager_task(body)
+
+
+def delegate(body):
+    team = led_team()
+    if not team or body.get("teamId", team["id"]) != team["id"]:
+        return {"error": "Only the current team lead can assign this work."}, 403
+    rows = body.get("assignments", [body])
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 50:
+        return {"error": "Provide between 1 and 50 tasks."}, 400
+    pending = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("teamId", team["id"]) != team["id"]:
+            return {"error": "Invalid team assignment."}, 403
+        uid = row.get("assignedTo")
+        if uid not in team["memberIds"] or not active(firebase_service.get_user(uid)):
+            return {"error": "Select an active member of your own team."}, 403
+        task = {k:row.get(k,"") for k in ("title","description","instructions","projectId")}
+        task.update(assignedTo=uid, priority=row.get("priority","Medium"),
+                    assignedDate=row.get("assignedDate") or utc_now_iso()[:10], dueDate=row.get("dueDate"))
+        if (not all(isinstance(v,str) and len(v)<=5000 for v in task.values())
+                or not task["title"].strip() or not task["description"].strip()
+                or task["priority"] not in VALID_PRIORITIES
+                or not dates_ok(task["assignedDate"],task["dueDate"])):
+            return {"error":"Check each task title, description, priority and dates."}, 400
+        error = bind_project(task)
+        if error or (task["projectId"] and task["teamId"] != team["id"]):
+            return {"error": "Choose a project in your team and a member assigned to it."}, 403
+        task["teamId"] = team["id"]
+        pending.append(task)
+    batch = firebase_service.db.batch()
+    tasks = [firebase_service.create_task(task, g.current_user["uid"], batch=batch) for task in pending]
+    batch.commit()
+    return ({"tasks":tasks} if "assignments" in body else {"task":tasks[0]}), 201
+
+
+def manager_task(body):
     title = (body.get("title") or "").strip()
     description = (body.get("description") or "").strip()
     assigned_to = (body.get("assignedTo") or "").strip()

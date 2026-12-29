@@ -1,3 +1,4 @@
+import { TeamAssignments } from "../components/TeamAssignments";
 import {
   ResponsiveContainer,
   BarChart,
@@ -692,6 +693,7 @@ export function Teams() {
                   </p>
                 )}
               </section>
+              {!admin && team.canAssign && <TeamAssignments key={project?.id || team.id} team={team} project={project} refresh={refresh}/>}
               {project ? (
                 <>
                   <section className={panel}>

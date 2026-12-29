@@ -230,6 +230,10 @@ def archive():
     removed = 0
     for snap,row,eligible,marker in work:
         if eligible:
+            item = snap.to_dict()
+            if item.get("kind") == "Leave" and item["status"] == "Approved":
+                batch.set(collection("attendance_leave").document(snap.id),
+                          {k:item[k] for k in ("uid","start","end")})
             batch.delete(records.document(snap.id),option=fs.db.write_option(last_update_time=snap.update_time))
             batch.delete(marker)
             removed += 1

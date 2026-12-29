@@ -194,3 +194,45 @@ def test_project_deletion(client):
         assert not db.collections[collection]
     assert list(db.collections["tasks"]) == ["other"]
     assert list(db.collections["feedback"]) == ["keep"]
+
+
+def test_lead_attendance_scope(client):
+    project_fixture(client)
+    path = "/api/attendance/2026-01-15"
+    def mark(who, uid, version):
+        return client.put(path, headers=who, json=dict(version=version, changes={uid:"Present"}))
+    assert mark(ADMIN,"mem-3",0).status_code == 200
+    assert mark(TWO,"mem-2",1).status_code == 403
+    assert mark(TWO,"mem-3",1).status_code == 403
+    assert mark(ONE,"mem-2",1).status_code == 403
+    assert mark(TWO,"mem-1",1).json["marks"] == {"mem-1":"Present"}
+    month = client.get("/api/attendance?month=2026-01",headers=TWO).json
+    assert month["teamName"] == "Marketing"
+    assert {p["uid"] for p in month["people"] if p["editable"]} == {"mem-1"}
+    assert month["days"]["2026-01-15"]["marks"] == {"mem-1":"Present"}
+    assert mark(ADMIN,"mem-2",2).status_code == 200
+    assert client.put("/api/teams/marketing",headers=ADMIN,json=dict(
+        version=1,name="Marketing",memberIds=["mem-1","mem-2"],leaderId="mem-1")).status_code == 200
+    assert mark(TWO,"mem-1",3).status_code == 403
+    assert mark(ONE,"mem-2",3).status_code == 200
+
+
+def test_lead_assignments(client):
+    pid = project_fixture(client)
+    task = dict(assignedTo="mem-1",projectId=pid,title="Report",description="Write",
+                assignedDate="2026-01-05",dueDate="2026-01-15")
+    def post(body, who=TWO):
+        return client.post("/api/tasks",headers=who,json=body)
+    assert post(task,ONE).status_code == 403
+    assert post(dict(task,teamId="civil")).status_code == 403
+    assert post(dict(task,assignedTo="mem-2")).status_code == 403
+    assert post(dict(assignments=[task,dict(task,assignedTo="mem-3",projectId="")])).status_code == 403
+    assert not firebase_service.db.collections.get("tasks")
+    result = post(dict(assignments=[task,dict(task,assignedTo="mem-2",projectId="",title="Design")]))
+    assert result.status_code == 201
+    for t in result.json["tasks"]:
+        assert t["teamId"]=="marketing" and t["assignedBy"]=="mem-2"
+        assert client.delete("/api/tasks/"+t["taskId"],headers=TWO).status_code == 403
+    assert len(client.get("/api/teams",headers=TWO).json["teams"][0]["delegated"]) == 2
+    assert not client.get("/api/teams",headers=ONE).json["teams"][0]["delegated"]
+    assert post(task).status_code == 201

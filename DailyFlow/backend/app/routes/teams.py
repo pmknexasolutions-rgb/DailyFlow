@@ -42,6 +42,15 @@ def roster():
     }
 
 
+def led_team():
+    user = g.current_user
+    uid = user["uid"]
+    if not active(user):
+        return None
+    return next((t for t in roster()["teams"]
+                 if t.get("leaderId") == uid and uid in t["memberIds"]), None)
+
+
 def admin():
     return is_admin_role(g.current_user["role"])
 
@@ -104,7 +113,8 @@ def overview():
             users = {i: fs.get_user(i) for i in ids}
         people = {i: users[i]["name"] for i in ids if active(users.get(i))}
         projects = scoped("projects", team["id"])
-        tasks = scoped("tasks", team["id"]) if projects else []
+        lead = team.get("leaderId") == uid and uid in people
+        tasks = scoped("tasks", team["id"]) if projects or lead else []
         visible = []
         for p in projects:
             work = [
@@ -116,6 +126,7 @@ def overview():
             ]
             visible.extend(work)
             p.update(metrics(people, work))
+            work_members = p["memberIds"]
             allowed = admin() or uid in p["memberIds"]
             p["documents"] = [
                 dict(id=d.id, name=d.get("name"), size=d.get("size"))
@@ -130,6 +141,8 @@ def overview():
                 for k in list(p):
                     if k not in ("title", "id", "progress", "scores", "counts", "documents"):
                         del p[k]
+            if team.get("leaderId") == uid:
+                p["assignableIds"] = [i for i in work_members if i in people]
             p["allowed"] = allowed
         updates = [
             dict(
@@ -159,6 +172,11 @@ def overview():
                     else {}
                 ),
                 "pending": team["pending"] if admin() else [],
+                "canAssign": lead,
+                "delegated": [
+                    {k:t.get(k) for k in ("taskId","assignedTo","title","status","dueDate","projectId")}
+                    for t in tasks if t.get("assignedBy") == uid and t.get("assignedTo") in people
+                ] if lead else [],
                 "people": people,
                 "projects": projects,
                 **metrics(people, visible),

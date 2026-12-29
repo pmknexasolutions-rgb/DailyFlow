@@ -165,6 +165,7 @@ export function Attendance() {
   const admin = user.role === "admin";
   const [day, setDay] = useState(todayIST);
   const [data, setData] = useState(null);
+  const register = admin || Boolean(data?.teamName);
   const [revision, reload] = useState(0);
   const [query, search] = useState("");
   const [draft, setDraft] = useState({});
@@ -209,6 +210,7 @@ export function Attendance() {
       .then((results) => {
         if (current)
           setData({
+            teamName: results[0].data.teamName,
             people: results[0].data.people,
             days: Object.assign({}, ...results.map((r) => r.data.days)),
           });
@@ -278,11 +280,13 @@ export function Attendance() {
   }
   return (
     <DashboardLayout
-      title={admin ? "Attendance" : "My attendance"}
+      title={register ? "Attendance" : "My attendance"}
       subtitle={
         admin
           ? "Daily register for all active accounts"
-          : "Only an administrator can change your attendance"
+          : data?.teamName
+            ? data.teamName + " · Mark your teammates’ attendance. An admin marks yours."
+            : "Your team lead or an admin can update attendance"
       }
     >
       <div className="register">
@@ -386,9 +390,9 @@ export function Attendance() {
         )}
         {!data && !error && <p className="p-6">Loading attendance…</p>}
         {data && view !== "Daily" && (
-          <Overview people={people} dates={dates} days={days} admin={admin} />
+          <Overview people={people} dates={dates} days={days} admin={register} />
         )}
-        {data && view === "Daily" && admin && (
+        {data && view === "Daily" && register && (
           <>
             <div className="register-stats">
               {statuses.map((s) => (
@@ -441,7 +445,11 @@ export function Attendance() {
                       </div>
                       <ChevronDown size={16} className="shrink-0" />
                     </button>
-                    <div className="choices" role="group" aria-label={p.name}>
+                    {record.approved?.includes(p.uid) || !p.editable ? (
+                      <span className={tone(status(p))}>
+                        {record.approved?.includes(p.uid) ? "On leave · Approved" : status(p)}
+                      </span>
+                    ) : <div className="choices" role="group" aria-label={p.name}>
                       {statuses.map((s) => (
                         <button
                           disabled={busy}
@@ -453,7 +461,7 @@ export function Attendance() {
                           {s}
                         </button>
                       ))}
-                    </div>
+                    </div>}
                   </div>
                   {open === p.uid && (
                     <History
@@ -480,7 +488,7 @@ export function Attendance() {
             </section>
           </>
         )}
-        {data && view === "Daily" && !admin && people[0] && (
+        {data && view === "Daily" && !register && people[0] && (
           <section className="register-list mt-5">
             <div className="register-actions">
               <h3>{people[0].name}</h3>

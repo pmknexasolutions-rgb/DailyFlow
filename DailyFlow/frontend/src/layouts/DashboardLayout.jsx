@@ -35,7 +35,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
     : [{ to: "/member", label: "My dashboard", icon: LayoutDashboard, end: true }];
 
   navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
-  navItems.push({ to: "/attendance", label: user.role === "admin" ? "Attendance" : "My attendance", icon: CalendarCheck2 });
+  navItems.push({ to: "/attendance", label: "Attendance", icon: CalendarCheck2 });
   navItems.push({to:"/requests", label:"Leave & permissions", icon:CalendarClock}, {to:"/showcase", label:"Company projects", icon:BookOpen});
   if (user.role === "admin") navItems.push({to:"/directory", label:"Directory", icon:ContactRound});
 

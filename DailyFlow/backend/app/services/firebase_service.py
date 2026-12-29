@@ -227,7 +227,7 @@ class FirebaseService:
     # ------------------------------------------------------------------
     # Tasks
     # ------------------------------------------------------------------
-    def create_task(self, payload: dict[str, Any], manager_uid: str) -> dict[str, Any]:
+    def create_task(self, payload: dict[str, Any], manager_uid: str, batch=None) -> dict[str, Any]:
         task_id = uuid.uuid4().hex
         now = utc_now_iso()
         assignee = self.get_user(payload["assignedTo"])
@@ -251,7 +251,11 @@ class FirebaseService:
             "createdAt": now,
             "updatedAt": now,
         }
-        self.db.collection("tasks").document(task_id).set(task_doc)
+        ref = self.db.collection("tasks").document(task_id)
+        if batch is None:
+            ref.set(task_doc)
+        else:
+            batch.set(ref, task_doc)
         task_doc["isOverdue"] = is_task_overdue(task_doc)
         return task_doc
 

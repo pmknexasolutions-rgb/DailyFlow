@@ -3,7 +3,7 @@
 ## First use
 
 1. Sign in as an existing admin. Open **Team Management**. Five default teams appear without changing the existing accounts. The first team save persists the roster in Firestore.
-2. Open each team → **Edit team**. Check suggested matches against the account emails before confirming. For missing matches, create the user under **Users & Members**, select their account in the team editor and clear the corresponding pending name. Choose a leader and save. A pending name is a reminder only. It grants no access and does not count as an active account. Leadership does not elevate the account role.
+2. Open each team → **Edit team**. Check suggested matches against the account emails before confirming. For missing matches, create the user under **Users & Members**, select their account in the team editor and clear the corresponding pending name. Choose a leader and save. A pending name is a reminder only. It grants no access and does not count as an active account. A member chosen as leader keeps a member login. In My team, open the team and choose Assign task. Use Add another task to split work and save the assignments together. Each project task must go to a current participant. Open Tasks you assigned to check progress.
 3. Open the team → **New project**. Set dates, priority and participants. Choose optional files. The project saves before files upload. If a file fails, open the saved project to retry remaining files. Use **Assign task** in a project or select a project from the usual task form. Standalone tasks continue to work. The assigned date is the start date. All active members of this team can open My team → Projects → Shared files, including those without tasks in that project. Only admins can upload, replace and delete.
 4. For temporary suspension, use Manage → deactivate. Archive disables and hides the account but retains its history. Permanent deletion requires a second confirmation and is blocked for referenced users. Reassign open tasks before removing an active member from a team. Review old project assignments before adding former members back.
 
@@ -73,7 +73,7 @@ Enable Firebase Email/Password and Firestore. New uploads require only Firestore
 
 Open Attendance as an admin, choose a date in India Standard Time, select each person's status and save changes. Choose Unmarked to clear an entry. Click a name for the monthly calendar. All active accounts appear, including admins and people without teams. New dates start unmarked. Future dates cannot be edited.
 
-My attendance shows only the signed-in person's history. Only the exact admin role can edit. Legacy managers have read-only access to their own attendance. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
+Members see their own attendance. Leads can view the team register and edit other active teammates. Admins can edit across teams and mark the leads. The API stores one versioned register per date in Firestore under attendance/YYYY-MM-DD. If another admin saves first, reload and reapply your changes.
 
 Choose Weekly for Monday through Sunday or Monthly for a calendar month. The date picker selects the period. The arrows move one period at a time. Totals count calendar days up to today for the current roster. Unmarked is separate from absence. Members see only their own totals.
 
@@ -83,7 +83,7 @@ Admins can delete a task from its team project or the Tasks list. This also remo
 
 ## Leave and permissions
 
-Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Attendance stays under separate admin control.
+Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Approved full-day leave automatically takes precedence in Attendance for every date in the inclusive range. Outside permissions and declined requests leave the register unchanged. After archiving, only the employee ID and dates remain for attendance.
 
 For a deployed web app, choose Connect Gmail → Web app URL. Paste the Google Apps Script URL ending in /exec and verify. If doPost is missing, use Copy web app script, replace the entire Code.gs file and deploy a new version. A successful connection replaces the previous method. Remove the old timer if switching from the private script.
 
