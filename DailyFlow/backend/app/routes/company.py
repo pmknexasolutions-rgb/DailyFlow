@@ -133,7 +133,7 @@ def email_fields(record, key):
         subject = f"DailyFlow · New {kind.lower()} request"
         text = (f"{record['name']} ({record['email']}) requested {kind.lower()}.\n"
                 f"When: {when}\nReason: {record['reason']}\n\n"
-                f"Sign in as manager to approve or decline:\n{link}")
+                f"Open PMK DailyFlow in the Gmail side panel to approve or reject. Alternatively, review in DailyFlow:\n{link}")
     else:
         status = record["status"].lower()
         subject = f"DailyFlow · {kind} request {status}"
@@ -156,7 +156,8 @@ def leave():
     requests_db = collection("leave_requests")
     mine = requests_db.where("uid", "==", user["uid"])
     if request.method == "GET":
-        return {"items": rows(requests_db if manager() else mine),
+        from app.routes.workspace import settings
+        return {"storageReady": bool(settings().get("url")), "items": rows(requests_db if manager() else mine),
                 "manager": manager(), "mailReady": configured()}
     if manager():
         return {"error": "The manager cannot approve their own requests."}, 403
@@ -193,17 +194,21 @@ def leave():
 def decide(key):
     if not manager():
         return {"error": "Manager access required."}, 403
+    return decide_as(key, g.current_user["uid"])
+
+
+def decide_as(key, uid):
     ref = collection("leave_requests").document(key)
     snap = ref.get()
     if not snap.exists:
         abort(404)
     record = snap.to_dict()
-    if record["status"] != "Pending" or record["uid"] == g.current_user["uid"]:
+    if record["status"] != "Pending" or record["uid"] == uid:
         return {"error": "This request cannot be decided. Reload the list."}, 409
     status = field("status", 12)
     if status not in ("Approved", "Declined"):
         abort(400, description="Choose approve or decline.")
-    patch = dict(status=status, decidedAt=utc_now_iso(), decidedBy=g.current_user["uid"],
+    patch = dict(status=status, decidedAt=utc_now_iso(), decidedBy=uid,
                  decisionMail="Queued")
     ref.update(patch, option=fs.db.write_option(last_update_time=snap.update_time))
     return deliver(ref, {**record, **patch})

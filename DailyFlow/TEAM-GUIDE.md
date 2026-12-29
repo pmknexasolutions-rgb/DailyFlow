@@ -96,3 +96,13 @@ Remove the checkDailyFlow trigger in Google Apps Script to stop checks. To inval
 The designated manager can create or update project cards, set an HTTPS deployment URL, and write or import README notes. Signed-in users can view the projects and download README.md. Keep private credentials out of all fields.
 
 Only admins can access Directory. The Interns, Employees, Clients and Vendors lists contain contact records. A new contact does not receive a login or attendance record.
+
+## Manager setup for Gmail, Sheets and Drive
+
+In Leave & permissions, expand **Gmail approvals, Sheets & Drive**. Keep the existing Gmail sender. Use the PMK manager account and a separate standalone Apps Script project. Never share the editor, generated code or Script Properties.
+
+1. Create the project. Enable the manifest in Project Settings. Replace the two files using the matching copy buttons and save. Run connectWorkspace within 30 minutes. Install the Workspace add-on through Test deployments. Reload Gmail and open the PMK DailyFlow panel on an original request message. Verify the details before choosing Approve or Reject. Decisions are final. The original sender handles the decision email.
+2. Deploy the new project as a web app executing as the manager with Anyone access. Enter its /exec URL in DailyFlow. Review the retention checkbox before connecting. Signed requests create private Sheets and Drive storage together. Keep both private. Do not edit the history sheet. Decision history shows each member their own records. The manager sees all. The nightly trigger runs in the 2 AM hour in India. Verified decisions leave Firestore after 30 days only when the decision email was submitted. Pending and unsent records remain.
+3. Open the private folder from setup. New team files use Drive. Up to six existing Firestore files move per night after size and SHA-256 verification. Move next file runs one transfer manually. Legacy Firebase bucket objects stay in place. Use DailyFlow for access and removal. Replaced and deleted files are queued for Drive trash.
+
+Keep the same project and deployment when updating the script. Preserve the backend mail secret securely. It also signs history and binds storage. Plan a re-signing migration before changing it. If Google is unavailable, check Apps Script Executions and retry after access is restored.

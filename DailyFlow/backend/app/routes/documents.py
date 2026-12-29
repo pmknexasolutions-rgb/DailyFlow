@@ -1,9 +1,10 @@
 import io, os, zipfile
+from app.routes import workspace
 from uuid import uuid4
 from flask import request, g, send_file, abort
 from firebase_admin import storage
 from google.api_core.exceptions import GoogleAPIError, NotFound
-from app.routes.teams import teams, admin, roster, ref, fs, utc_now_iso
+from app.routes.teams import teams, queue_trash, admin, roster, ref, fs, utc_now_iso
 from app.middleware.auth_middleware import require_auth
 from werkzeug.utils import secure_filename
 
@@ -65,7 +66,9 @@ def documents(pid, did=None):
         abort(404)
     try:
         if request.method == "GET":
-            if "chunks" in old:
+            if old.get("driveId"):
+                data = workspace.download(old)
+            elif "chunks" in old:
                 parts = fs.db.get_all([ref("project_file_parts", k) for k in old["chunks"]])
                 content = {part.id: part.to_dict()["data"] for part in parts if part.exists}
                 if len(content) != len(old["chunks"]):
@@ -99,6 +102,7 @@ def documents(pid, did=None):
                 except NotFound:
                     pass
             batch = fs.db.batch()
+            queue_trash(batch, old)
             for k in old.get("chunks", []):
                 batch.delete(ref("project_file_parts", k))
             batch.delete(doc, option=fs.db.write_option(last_update_time=snap.update_time))
@@ -113,14 +117,17 @@ def documents(pid, did=None):
         # Metadata and all file parts change in one commit. File bytes are
         # never included in dashboard polling or written to Render's filesystem.
         batch = fs.db.batch()
-        keys = []
-        for start in range(0, len(data), CHUNK):
-            key = uuid4().hex
-            keys.append(key)
-            batch.set(ref("project_file_parts", key), {"data": data[start:start + CHUNK]})
         metadata = dict(projectId=pid, name=name, ext=ext, size=len(data),
-                        uploadedBy=uid, uploadedAt=utc_now_iso(), chunks=keys)
+                        uploadedBy=uid, uploadedAt=utc_now_iso(), chunks=[])
+        if workspace.settings().get("url") or (old and old.get("driveId")):
+            metadata.update(workspace.upload(name, data))
+        else:
+            for start in range(0, len(data), CHUNK):
+                key = uuid4().hex
+                metadata["chunks"].append(key)
+                batch.set(ref("project_file_parts", key), {"data": data[start:start + CHUNK]})
         if old:
+            queue_trash(batch, old)
             for key in old.get("chunks", []):
                 batch.delete(ref("project_file_parts", key))
             if "path" in old:

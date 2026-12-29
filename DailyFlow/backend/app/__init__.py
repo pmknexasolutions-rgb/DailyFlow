@@ -4,6 +4,7 @@ from flask_cors import CORS
 from app.config import Config
 from app.routes.attendance import attendance
 from app.routes.company import company
+from app.routes import workspace
 from app.routes.auth import auth_bp
 from app.routes.dashboard import dashboard_bp
 from app.routes.members import members_bp

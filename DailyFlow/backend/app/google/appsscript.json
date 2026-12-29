@@ -1,0 +1,30 @@
+{
+  "timeZone": "Asia/Kolkata",
+  "runtimeVersion": "V8",
+  "exceptionLogging": "STACKDRIVER",
+  "dependencies": {"enabledAdvancedServices":[
+    {"userSymbol":"Drive","serviceId":"drive","version":"v3"},
+    {"userSymbol":"Sheets","serviceId":"sheets","version":"v4"}
+  ]},
+  "oauthScopes": [
+    "openid",
+    "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/gmail.addons.execute",
+    "https://www.googleapis.com/auth/gmail.addons.current.message.readonly",
+    "https://www.googleapis.com/auth/script.external_request",
+    "https://www.googleapis.com/auth/script.scriptapp",
+    "https://www.googleapis.com/auth/drive.file"
+  ],
+  "urlFetchWhitelist": [
+    "https://dailyflow-backend-1dx5.onrender.com/api/google/",
+    "https://www.googleapis.com/drive/v3/"
+  ],
+  "addOns": {
+    "common": {
+      "name":"PMK DailyFlow",
+      "logoUrl":"https://dailyflow-nine-kappa.vercel.app/pmk.jpeg",
+      "homepageTrigger":{"runFunction":"homeCard"}
+    },
+    "gmail":{"contextualTriggers":[{"unconditional":{},"onTriggerFunction":"requestCard"}]}
+  }
+}

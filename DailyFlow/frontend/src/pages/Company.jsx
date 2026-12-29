@@ -20,6 +20,7 @@ import { useAuth } from "../context/AuthContext";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import api from "../services/api";
 import "./company.css";
+import WorkspaceSetup from "./WorkspaceSetup";
 
 const categories = ["Interns", "Employees", "Clients", "Vendors"];
 const pages = {
@@ -529,7 +530,9 @@ export function Company({ section }) {
     error: loadError,
     refresh,
   } = useAutoRefresh(load, 60000);
-  const items = data?.items || [],
+  const [history, setHistory] = useState(null);
+  const archived = requests && history !== null;
+  const items = archived ? history : data?.items || [],
     manager = data?.manager;
   const allowed = directory
     ? user.role === "admin"
@@ -636,7 +639,7 @@ export function Company({ section }) {
           : subtitle
       }
       action={
-        data &&
+        data && !archived &&
         allowed && (
           <button
             className="co-primary"
@@ -655,6 +658,18 @@ export function Company({ section }) {
       <div className="company">
         {manager && requests && (
           <ConnectGmail refresh={refresh} ready={data.mailReady} />
+        )}
+        {manager && requests && <WorkspaceSetup refresh={refresh} />}
+        {requests && data?.storageReady && (
+          <div className="co-tabs">
+            <button aria-pressed={!archived} disabled={busy} onClick={()=>{
+              setHistory(null); setFilter(""); setSearch(""); refresh();
+            }}>Current requests</button>
+            <button aria-pressed={archived} disabled={busy} onClick={()=>run(async()=>{
+              setHistory((await api.get("/google/history")).data.items);
+              setFilter(""); setSearch("");
+            })}>Decision history</button>
+          </div>
         )}
         {data && requests && !data.mailReady && (
           <div className="co-note">
@@ -756,7 +771,7 @@ export function Company({ section }) {
                   manager={manager}
                   act={act}
                   busy={busy}
-                  ready={data.mailReady}
+                  ready={data.mailReady && !archived}
                 />
               </div>
             ),

@@ -396,9 +396,13 @@ def delete_project(pid):
     for doc in files:
         pending.append(("project_documents", doc))
         chunks.extend(doc.to_dict().get("chunks", []))
-    if len(pending) + len(chunks) > 500 or sum(d.get("size") for d in files) > 8 * 1024**2:
+    drives = [d.to_dict() for d in files if d.to_dict().get("driveId")]
+    if (len(pending) + len(chunks) + len(drives) > 500
+            or sum(d.get("size") for d in files if d.to_dict().get("chunks")) > 8 * 1024**2):
         return {"error": "Remove some tasks or shared files first, then retry."}, 409
     batch = fs.db.batch()
+    for meta in drives:
+        queue_trash(batch, meta)
     for collection, snap in pending:
         batch.delete(ref(collection, snap.id),
                      option=fs.db.write_option(last_update_time=snap.update_time))
@@ -406,3 +410,8 @@ def delete_project(pid):
         batch.delete(ref("project_file_parts", key))
     batch.commit()
     return {"deleted": True}
+
+
+def queue_trash(batch, meta):
+    if meta.get("driveId"):
+        batch.set(ref("drive_trash", meta["driveId"]), {"digest": meta["digest"]})
