@@ -9,7 +9,6 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ManagerDashboard } from "./pages/ManagerDashboard";
 import { ManagerTasksPage } from "./pages/ManagerTasksPage";
-import { ManagerMembersPage } from "./pages/ManagerMembersPage";
 import { AdminReportsPage } from "./pages/AdminReportsPage";
 import { MemberDashboard } from "./pages/MemberDashboard";
 import { TaskDetailPage } from "./pages/TaskDetailPage";
@@ -26,7 +25,7 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {["requests","showcase","directory"].map(section => <Route key={section} path={"/"+section} element={<ProtectedRoute><Company key={section} section={section}/></ProtectedRoute>} />)}
+          {["requests","showcase","directory"].map(section => <Route key={section} path={"/"+section} element={<ProtectedRoute allowedRole={section==="directory" ? "admin" : undefined}><Company key={section} section={section}/></ProtectedRoute>} />)}
           <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />
           <Route path="/teams/:tid?/:pid?" element={<ProtectedRoute><Teams /></ProtectedRoute>} />
           <Route path="/" element={<HomeRedirect />} />
@@ -67,7 +66,7 @@ export default function App() {
             path="/admin/members"
             element={
               <ProtectedRoute allowedRole="admin">
-                <ManagerMembersPage />
+                <Navigate to="/directory" replace />
               </ProtectedRoute>
             }
           />
@@ -109,7 +108,7 @@ export default function App() {
             path="/manager/members"
             element={
               <ProtectedRoute allowedRole="admin">
-                <ManagerMembersPage />
+                <Navigate to="/directory" replace />
               </ProtectedRoute>
             }
           />

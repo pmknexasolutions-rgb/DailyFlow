@@ -18,7 +18,8 @@ import {
 import { DashboardLayout } from "../layouts/DashboardLayout";
 import { useAuth } from "../context/AuthContext";
 import { useAutoRefresh } from "../hooks/useAutoRefresh";
-import api from "../services/api";
+import api, { membersApi } from "../services/api";
+import { InternAccounts } from "./ManagerMembersPage";
 import "./company.css";
 import WorkspaceSetup from "./WorkspaceSetup";
 
@@ -38,7 +39,7 @@ const pages = {
   ],
   directory: [
     "Directory",
-    "Private contact lists for administrators",
+    "Manage accounts and company contacts",
     "Add contact",
     Users,
   ],
@@ -220,8 +221,7 @@ function Editor({ section, initial, busy, close, save, error }) {
             {input("email", "Email (optional)", "email", 254, false)}
             {input("phone", "Phone (optional)", "tel", 30, false)}
             <p>
-              This creates a directory entry only. Use People to manage sign-in
-              accounts.
+              Contacts have no login. To create a sign-in account, use Interns → Add User.
             </p>
           </>
         ) : (
@@ -504,6 +504,23 @@ function ConnectGmail({ refresh, ready }) {
   );
 }
 
+async function directoryData(accountsOnly) {
+  const [members, contacts] = await Promise.all([
+    membersApi.list({includeAdmins:true}),
+    accountsOnly ? Promise.resolve({data:{items:[]}}) : api.get("/directory"),
+  ]);
+  const users = members.data.members.map(u=>({...u, category:"Interns", contacts:[]}));
+  const emailKey = email => email?.trim().toLowerCase();
+  const accounts = new Map(users.filter(u=>u.email).map(u=>[emailKey(u.email),u]));
+  const entries = contacts.data.items.filter(contact=>{
+    const account = contact.category==="Interns" && accounts.get(emailKey(contact.email));
+    if (!account) return true;
+    account.contacts.push(contact);
+    return false;
+  });
+  return {items:[...users,...entries], users};
+}
+
 export function Company({ section }) {
   const { user } = useAuth();
   const [params, changeParams] = useSearchParams();
@@ -520,9 +537,11 @@ export function Company({ section }) {
     projects = section === "showcase",
     requests = section === "requests";
   const [title, subtitle, action, Icon] = pages[section];
+  const accountsOnly = directory && user.role === "manager";
+  const interns = directory && category === "Interns";
   const load = useCallback(
-    async () => (await api.get("/" + section)).data,
-    [section],
+    async () => directory ? directoryData(accountsOnly) : (await api.get("/" + section)).data,
+    [section, directory, accountsOnly],
   );
   const {
     data,
@@ -540,7 +559,7 @@ export function Company({ section }) {
       ? manager
       : !manager;
   const tabs = directory
-    ? categories
+    ? (accountsOnly ? ["Interns"] : categories)
     : requests
       ? ["All", "Pending", "Approved", "Declined"]
       : [];
@@ -560,6 +579,7 @@ export function Company({ section }) {
         r.technologies,
         r.kind,
         r.objective,
+        ...(r.contacts || []).flatMap(c=>[c.name,c.phone,c.detail]),
       ]
         .join(" ")
         .toLowerCase()
@@ -701,7 +721,7 @@ export function Company({ section }) {
               <input
                 aria-label="Search"
                 placeholder={
-                  projects
+                  interns ? "Search interns by name, email or phone" : projects
                     ? "Search projects or technologies"
                     : "Search " + (directory ? "contacts" : "requests")
                 }
@@ -720,6 +740,10 @@ export function Company({ section }) {
           <p role="alert">{error || loadError}</p>
         )}
         {loading && <p>Loading…</p>}
+        {data && interns && (
+          <InternAccounts users={data.users} matches={visible.filter(r=>r.uid)}
+            refresh={refresh} editContact={r=>{fail("");edit(r);}} />
+        )}
         {data && !visible.length && (
           <div className="co-empty">
             <Icon size={32} />
@@ -737,8 +761,9 @@ export function Company({ section }) {
             )}
           </div>
         )}
+        {interns && visible.some(r=>!r.uid) && <h3>Contacts without a login</h3>}
         <div className={requests ? "co-stack" : "co-grid"}>
-          {visible.map((r) =>
+          {visible.filter(r=>!interns || !r.uid).map((r) =>
             projects ? (
               <Project key={r.id} p={r} manager={manager} open={open} />
             ) : directory ? (

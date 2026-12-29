@@ -1,45 +1,29 @@
-import { useCallback, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Pencil,
   Plus,
-  RefreshCw,
-  Search,
   Shield,
   UserCheck,
   UserPlus,
   UserX,
 } from "lucide-react";
-import { DashboardLayout } from "../layouts/DashboardLayout";
 import { ProgressBar } from "../components/ProgressBar";
 import { AssignTaskModal } from "../components/AssignTaskModal";
 import { UserModal } from "../components/UserModal";
 import { isAdminRole } from "../components/ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
-import api, { membersApi } from "../services/api";
-import { useAutoRefresh } from "../hooks/useAutoRefresh";
+import api from "../services/api";
 
-export function ManagerMembersPage() {
+export function InternAccounts({ users, matches, refresh, editContact }) {
   const {user} = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const adminBase = location.pathname.startsWith("/manager") ? "/manager" : "/admin";
-  const [search, setSearch] = useState("");
+  const adminBase = user.role === "manager" ? "/manager" : "/admin";
   const [roleFilter, setRoleFilter] = useState("all");
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [userModalOpen, setUserModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
-
-  const fetchUsers = useCallback(async () => {
-    const res = await membersApi.list({ includeAdmins: true });
-    return res.data.members || [];
-  }, []);
-
-  const { data: users = [], loading, refreshing, error, refresh } = useAutoRefresh(
-    fetchUsers,
-    30000
-  );
 
   async function remove(member, permanent) {
     if (!confirm(permanent ? "Permanently delete " + member.email + " from Firebase? This cannot be undone." : "Archive " + member.email + "? Access will be disabled and work history preserved.")) return;
@@ -48,93 +32,34 @@ export function ManagerMembersPage() {
       await refresh();
     } catch(e) { alert(e.response?.data?.error || "Could not remove account."); }
   }
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (users || []).filter((u) => {
-      if (roleFilter === "admins" && !isAdminRole(u.role)) return false;
-      if (roleFilter === "members" && isAdminRole(u.role)) return false;
-      if (!q) return true;
-      return u.name?.toLowerCase().includes(q) || u.email?.toLowerCase().includes(q);
-    });
-  }, [users, search, roleFilter]);
-
-  const adminCount = (users || []).filter((u) => isAdminRole(u.role)).length;
-  const memberCount = (users || []).length - adminCount;
+  const filtered = matches.filter(u => roleFilter === "all" ||
+    isAdminRole(u.role) === (roleFilter === "admins"));
+  const adminCount = matches.filter(u => isAdminRole(u.role)).length;
+  const memberCount = matches.length - adminCount;
 
   return (
-    <DashboardLayout
-      title="Users & Team Management"
-      subtitle={`${adminCount} Admins · ${memberCount} Members registered`}
-      action={
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingUser(null);
-              setUserModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs sm:text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            <UserPlus className="w-4 h-4" />
-            Add User
-          </button>
-        </div>
-      }
-    >
-      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="Filter users by name or email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-          />
-        </div>
-
-        <div className="inline-flex items-center gap-1 bg-white border border-slate-200 p-1 rounded-lg self-start">
+    <>
+      <div className="flex flex-wrap gap-3 items-center justify-between">
+        <div className="inline-flex flex-wrap gap-1 bg-white border border-slate-200 p-1 rounded-lg">
           {[
-            { id: "all", label: `All (${(users || []).length})` },
+            { id: "all", label: `Accounts (${matches.length})` },
             { id: "members", label: `Members (${memberCount})` },
             { id: "admins", label: `Admins (${adminCount})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setRoleFilter(tab.id)}
-              className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
-                roleFilter === tab.id
-                  ? "bg-indigo-50 text-indigo-700"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
+          ].map(tab => (
+            <button key={tab.id} type="button" aria-pressed={roleFilter===tab.id}
+              onClick={()=>setRoleFilter(tab.id)}
+              className="rounded-md px-2 py-1.5 text-xs font-medium text-slate-600 aria-[pressed=true]:bg-blue-50 aria-[pressed=true]:text-blue-800">
               {tab.label}
             </button>
           ))}
         </div>
+        <button className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm font-semibold text-blue-800"
+          onClick={()=>{setEditingUser(null);setUserModalOpen(true);}}>
+          <UserPlus size={16}/> Add User
+        </button>
       </div>
-
-      {error && (
-        <div className="mb-6 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
-      {loading && (!users || users.length === 0) ? (
-        <div className="py-20 flex justify-center">
-          <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        </div>
-      ) : (
+      {matches.length > 0 && !filtered.length && <p>No accounts match this filter.</p>}
+      {filtered.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((m) => {
             const isAdmin = isAdminRole(m.role);
@@ -142,7 +67,7 @@ export function ManagerMembersPage() {
             return (
               <div
                 key={m.uid}
-                className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between"
+                className="min-w-0 bg-white rounded-xl border border-slate-200/80 p-5 shadow-xs flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -191,6 +116,12 @@ export function ManagerMembersPage() {
                     </div>
                   </div>
 
+                  {m.contacts.map(contact => (
+                    <div key={contact.id} className="mt-3 flex items-center justify-between gap-2 text-xs text-slate-600">
+                      <span>{[contact.name!==m.name && contact.name, contact.detail, contact.phone].filter(Boolean).join(" · ") || "Intern contact"}</span>
+                      <button className="shrink-0 font-semibold text-blue-800" onClick={()=>editContact(contact)}>Edit contact</button>
+                    </div>
+                  ))}
                   <div className="mt-4 grid grid-cols-4 gap-2 text-center bg-slate-50 rounded-lg p-2.5">
                     <div>
                       <p className="text-[11px] text-slate-500">Total</p>
@@ -227,7 +158,7 @@ export function ManagerMembersPage() {
                   <button onClick={()=>remove(m,false)}>Archive</button>
                   <button className="text-rose-700" onClick={()=>remove(m,true)}>Delete permanently</button>
                 </div>}
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
@@ -281,6 +212,6 @@ export function ManagerMembersPage() {
         initialUser={editingUser}
         onSaved={refresh}
       />
-    </DashboardLayout>
+    </>
   );
 }

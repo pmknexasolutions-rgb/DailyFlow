@@ -3,7 +3,7 @@
 ## First use
 
 1. Sign in as an existing admin. Open **Team Management**. Five default teams appear without changing the existing accounts. The first team save persists the roster in Firestore.
-2. Open each team → **Edit team**. Check suggested matches against the account emails before confirming. For missing matches, create the user under **Users & Members**, select their account in the team editor and clear the corresponding pending name. Choose a leader and save. A pending name is a reminder only. It grants no access and does not count as an active account. A member chosen as leader keeps a member login. In My team, open the team and choose Assign task. Use Add another task to split work and save the assignments together. Each project task must go to a current participant. Open Tasks you assigned to check progress.
+2. Open each team → **Edit team**. Check suggested matches against the account emails before confirming. For missing matches, create the user under **Directory → Interns → Add User**, select their account in the team editor and clear the corresponding pending name. Choose a leader and save. A pending name is a reminder only. It grants no access and does not count as an active account. A member chosen as leader keeps a member login. In My team, open the team and choose Assign task. Use Add another task to split work and save the assignments together. Each project task must go to a current participant. Open Tasks you assigned to check progress.
 3. Open the team → **New project**. Set dates, priority and participants. Choose optional files. The project saves before files upload. If a file fails, open the saved project to retry remaining files. Use **Assign task** in a project or select a project from the usual task form. Standalone tasks continue to work. The assigned date is the start date. All active members of this team can open My team → Projects → Shared files, including those without tasks in that project. Only admins can upload, replace and delete.
 4. For temporary suspension, use Manage → deactivate. Archive disables and hides the account but retains its history. Permanent deletion requires a second confirmation and is blocked for referenced users. Reassign open tasks before removing an active member from a team. Review old project assignments before adding former members back.
 
@@ -95,7 +95,7 @@ Remove the checkDailyFlow trigger in Google Apps Script to stop checks. To inval
 
 The designated manager can create or update project cards, set an HTTPS deployment URL, and write or import README notes. Signed-in users can view the projects and download README.md. Keep private credentials out of all fields.
 
-Only admins can access Directory. The Interns, Employees, Clients and Vendors lists contain contact records. A new contact does not receive a login or attendance record.
+Directory → Interns shows existing accounts with their original roles. Choose Add User to create a login, Manage to edit an account or Assign Task to delegate work. Admins can also use Add contact for an entry without a login. Intern contacts with a matching email appear on the account card. Legacy managers retain account access only.
 
 ## Manager setup for Gmail, Sheets and Drive
 
