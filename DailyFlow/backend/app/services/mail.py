@@ -57,7 +57,7 @@ def submit(url, message, checking=False):
             raise ConnectionError("Google denied access to this web app. Check its access settings or select Private script.")
         if checking and "Script function not found: doPost" in getattr(response, "text", ""):
             raise ConnectionError(
-                "Google could not find doPost. Copy the web app script below, replace all of Code.gs, "
+                "Google could not find doPost. Click Copy web app script, replace all of Code.gs, "
                 "save and deploy a new version. Then verify this URL again."
             )
         result = response.json()
@@ -98,8 +98,11 @@ def private_script():
 
 
 def revoked(instance):
-    # Reject the exposed worker identifier without storing the credential.
-    return hashlib.sha256(instance.encode()).hexdigest() == "91d96afc20d1e5ab2d089defca94d9c4f1d90b8c29010fda30c7afcaed967447"
+    # Reject exposed workers without storing credentials.
+    return hashlib.sha256(instance.encode()).hexdigest() in {
+        "91d96afc20d1e5ab2d089defca94d9c4f1d90b8c29010fda30c7afcaed967447",
+        "d8bff00325d75c20be85f3d432012b049d3cc793d95815a2067798387f52b7f7",
+    }
 
 
 def private_active():

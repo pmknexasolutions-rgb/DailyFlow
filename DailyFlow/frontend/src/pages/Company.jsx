@@ -404,6 +404,8 @@ function ConnectGmail({ refresh, ready }) {
   async function prepare() {
     wait(true);
     fail("");
+    done(false);
+    setCopy("");
     try {
       const { data } = await api.post("/mail/setup", { private: !web });
       if (!data.script?.includes(web ? "function doPost(" : "function connectDailyFlow()")) {
@@ -434,6 +436,18 @@ function ConnectGmail({ refresh, ready }) {
       </div>
       <p>Use pmknexasolutions@gmail.com. Keep the script code private.</p>
       {web ? <>
+        <div className="grid gap-2">
+          <button type="button" className="co-primary justify-self-start" disabled={busy} onClick={prepare}>
+            {copied?"Web app script copied · Copy again":"Copy web app script"}
+          </button>
+          {copied && <p role="status">Copied. After pasting, check that the first line says DailyFlow WEB APP. Keep the code private.</p>}
+          {copy && <>
+            <p>Automatic copy was blocked. Click in the box, press Ctrl+A, then Ctrl+C.</p>
+            <textarea readOnly aria-label="Web app script" className="w-full" onFocus={e=>e.target.select()} value={copy}/>
+          </>}
+          <p>Replace everything in Code.gs. The web app needs <b>function doPost(e)</b>. If you see connectDailyFlow, you have the wrong script.</p>
+          <p>Save, then select Deploy → Manage deployments → Edit → New version → Deploy. Use the manager account and Anyone access.</p>
+        </div>
         <form onSubmit={verify} className="grid gap-3">
           <label htmlFor="gmail-url" className="font-semibold">Google Apps Script web app URL</label>
           <input id="gmail-url" className="min-w-0 w-full border border-slate-300 px-3 py-3 rounded-xl" type="url"
@@ -447,12 +461,7 @@ function ConnectGmail({ refresh, ready }) {
         {verified && ready && <p role="status">Web app verified. Gmail is connected.</p>}
         <p>Verification sends no email. Use the URL from Apps Script → Deploy → Manage deployments → Web app.</p>
         {error && <p role="alert">{error}</p>}
-        <details open={error.includes("doPost") || undefined}>
-          <summary>Need the web app script?</summary>
-          <p>Replace all the code in Code.gs, including myFunction. Save, then choose Deploy → Manage deployments → Edit → New version → Deploy. Run as the manager with Anyone access. Keep the editor private.</p>
-          <button className="underline text-indigo-700" disabled={busy} onClick={prepare}>{copied?"Web app script copied · Copy again":"Copy web app script"}</button>
-          {copy && <textarea readOnly aria-label="Web app script" className="w-full" onFocus={e=>e.target.select()} value={copy}/>}
-        </details>
+
       </> : <>
       <ol className="list-decimal pl-5 space-y-3">
         <li>

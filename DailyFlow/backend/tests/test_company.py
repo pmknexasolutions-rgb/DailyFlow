@@ -26,7 +26,9 @@ def test_request_and_decision_emails(client, monkeypatch):
 
     monkeypatch.setattr("app.services.mail.requests.post", post)
     assert client.post("/api/mail/setup", headers=ADMIN).status_code == 403
-    assert client.post("/api/mail/setup", headers=OWNER).json["script"].startswith("//")
+    web = client.post("/api/mail/setup", headers=OWNER, json={"private": False}).json["script"]
+    assert web.startswith("// DailyFlow WEB APP") and "function doPost(e)" in web
+    assert "connectDailyFlow" not in web
     path = "/api/mail/connect"
     config = {"url": "https://script.google.com/macros/s/test/exec"}
     assert client.post(path, headers=MEMBER, json=config).status_code == 403

@@ -1,4 +1,4 @@
-// Private DailyFlow mail relay. Keep this project and its source private.
+// DailyFlow WEB APP - doPost(e). Keep this code private.
 const KEY = "__PAIRING_KEY__";
 const OWNER = "pmknexasolutions@gmail.com";
 
