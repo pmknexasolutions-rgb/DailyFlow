@@ -6,6 +6,7 @@ from app.routes.attendance import attendance
 from app.routes.company import company
 from app.routes import workspace
 from app.routes.auth import auth_bp
+from app.routes import passwords
 from app.routes.dashboard import dashboard_bp
 from app.routes.members import members_bp
 from app.routes.tasks import tasks_bp

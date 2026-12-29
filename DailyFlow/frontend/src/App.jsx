@@ -1,3 +1,4 @@
+import { ForgotPassword, ChangePassword } from "./pages/Passwords";
 import { Company } from "./pages/Company";
 import { Attendance } from "./pages/Attendance";
 import { Teams } from "./pages/Teams";
@@ -33,6 +34,8 @@ export default function App() {
           <Route path="/admin/login" element={<LoginPage initialMode="admin" />} />
           <Route path="/manager/login" element={<LoginPage initialMode="admin" />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/member/password" element={<ProtectedRoute allowedRole="member"><ChangePassword /></ProtectedRoute>} />
 
           {/* Admin Routes */}
           <Route

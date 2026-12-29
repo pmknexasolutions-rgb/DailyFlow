@@ -92,7 +92,8 @@ def update_member(member_id: str):
     body = request.get_json(silent=True) or {}
     if "isActive" in body and type(body["isActive"]) is not bool:
         return {"error":"Invalid active flag"},400
-    if (firebase_service.get_user(member_id) or {}).get("removedAt"):
+    existing = firebase_service.get_user(member_id) or {}
+    if existing.get("removedAt"):
         return {"error":"Account archived"},409
     current_uid = g.current_user.get("uid")
 
@@ -107,6 +108,8 @@ def update_member(member_id: str):
         return jsonify({"error": "You cannot deactivate your own account"}), 400
 
     if "password" in body and body["password"]:
+        if is_admin_role(existing.get("role")) or is_admin_role(str(body.get("role","")).strip()):
+            return {"error":"Administrator passwords cannot be changed here."},403
         if len(str(body["password"])) < 6:
             return jsonify({"error": "Password must be at least 6 characters"}), 400
 

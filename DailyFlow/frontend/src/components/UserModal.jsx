@@ -49,7 +49,7 @@ export function UserModal({ isOpen, onClose, initialUser = null, onSaved }) {
           role: form.role,
           isActive: form.isActive,
         };
-        if (form.password.trim()) {
+        if (initialUser.role === "member" && form.role === "member" && form.password.trim()) {
           payload.password = form.password;
         }
         await membersApi.update(initialUser.uid, payload);
@@ -120,6 +120,7 @@ export function UserModal({ isOpen, onClose, initialUser = null, onSaved }) {
             />
           </div>
 
+          {(!initialUser || (initialUser.role === "member" && form.role === "member")) && (
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
               {initialUser ? "New Password (leave blank to keep current)" : "Initial Password"}
@@ -135,6 +136,7 @@ export function UserModal({ isOpen, onClose, initialUser = null, onSaved }) {
             />
           </div>
 
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Role</label>

@@ -106,3 +106,11 @@ In Leave & permissions, expand **Gmail approvals, Sheets & Drive**. Keep the exi
 3. Open the private folder from setup. New team files use Drive. Up to six existing Firestore files move per night after size and SHA-256 verification. Move next file runs one transfer manually. Legacy Firebase bucket objects stay in place. Use DailyFlow for access and removal. Replaced and deleted files are queued for Drive trash.
 
 Keep the same project and deployment when updating the script. Preserve the backend mail secret securely. It also signs history and binds storage. Plan a re-signing migration before changing it. If Google is unavailable, check Apps Script Executions and retry after access is restored.
+
+## Member passwords
+
+Members and team leads may keep their current passwords. From Member sign-in, use Forgot password? and enter the registered address. Firebase sends a link to eligible members. Follow the link to choose a password, then return to sign in. Check spam and wait at least one minute before requesting another link. The confirmation intentionally does not identify registered addresses.
+
+Signed-in members can choose Change password in the sidebar. Enter the current password and the new password twice. The form requires at least eight characters. DailyFlow sends these credentials directly to Firebase Authentication. The member recovery form excludes admins, managers, archived and disabled accounts. Existing admin passwords cannot be edited in People.
+
+For maintainers, the backend accepts the deployed Firebase web configuration using a pinned API key fingerprint. When rotating the public web key, configure FIREBASE_WEB_API_KEY on the backend for the same Firebase project or update the fingerprint. Keep Firebase service credentials separate. Firebase controls its own account recovery outside DailyFlow.

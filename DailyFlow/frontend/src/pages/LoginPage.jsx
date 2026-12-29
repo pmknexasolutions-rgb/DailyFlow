@@ -174,6 +174,13 @@ export function LoginPage({ initialMode = "member" }) {
               </div>
             </div>
 
+            {!isAdminMode && (
+              <div className="text-right">
+                <Link to="/forgot-password" state={{email}} className="text-sm font-semibold text-blue-800 hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
+            )}
             <button
               type="submit"
               disabled={submitting || !isConfigured}
