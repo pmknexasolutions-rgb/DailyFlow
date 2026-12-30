@@ -1,3 +1,4 @@
+import { wakeServer, temporaryFailure } from "../services/session";
 import { AccessLayout } from "../components/Brand";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -18,6 +19,14 @@ export function LoginPage({ initialMode = "member" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+
+  useEffect(() => { if (!user) wakeServer(); }, [user]);
+  useEffect(() => {
+    if (!submitting) return;
+    const timer = setTimeout(() => setWaiting(true), 3500);
+    return () => clearTimeout(timer);
+  }, [submitting]);
 
   useEffect(() => {
     setMode(initialMode);
@@ -25,7 +34,7 @@ export function LoginPage({ initialMode = "member" }) {
   }, [initialMode]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || submitting) return;
     if (requestTarget) { navigate(requestTarget, {replace:true}); return; }
     if (mode === "admin" && isAdminRole(user.role)) {
       navigate("/admin", { replace: true });
@@ -34,9 +43,10 @@ export function LoginPage({ initialMode = "member" }) {
     } else if (mode === "member" && isAdminRole(user.role)) {
       navigate("/admin", { replace: true });
     }
-  }, [user, mode, navigate, requestTarget]);
+  }, [user, mode, navigate, requestTarget, submitting]);
 
   const switchMode = (nextMode) => {
+    if (submitting) return;
     setError("");
     setVisible(false);
     setMode(nextMode);
@@ -69,12 +79,14 @@ export function LoginPage({ initialMode = "member" }) {
           : defaultTarget;
       navigate(requestTarget || safeTarget, { replace: true });
     } catch (err) {
-      const message =
-        err?.response?.data?.error ||
-        err?.message ||
-        "Invalid email or password.";
+      const message = temporaryFailure(err) || err.code === "auth/network-request-failed"
+        ? "We couldn’t reach the sign-in service. Check your connection and try again in a minute."
+        : ["auth/invalid-credential","auth/wrong-password","auth/user-not-found"].includes(err.code)
+          ? "Please check your email and password."
+          : err?.response?.data?.error || err?.message || "Unable to sign in.";
       setError(message);
     } finally {
+      setWaiting(false);
       setSubmitting(false);
     }
   };
@@ -129,6 +141,11 @@ export function LoginPage({ initialMode = "member" }) {
             </div>
           )}
 
+          {waiting && submitting && (
+            <p role="status" className="mb-4 rounded-xl bg-blue-50 p-3 text-sm text-blue-900">
+              Connecting to DailyFlow. The server may take about a minute to start. You can stay on this page.
+            </p>
+          )}
           {error && (
             <div className="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-sm text-rose-700">
               {error}

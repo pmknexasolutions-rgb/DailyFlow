@@ -26,12 +26,6 @@ export const authApi = {
       { name },
       token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
     ),
-  login: (token) =>
-    api.post(
-      "/auth/login",
-      {},
-      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
-    ),
   profile: () => api.get("/auth/profile"),
 };
 

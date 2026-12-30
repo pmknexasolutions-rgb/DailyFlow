@@ -114,3 +114,9 @@ Members and team leads may keep their current passwords. From Member sign-in, us
 Signed-in members and admins can select the key button beside their sidebar profile for their own account. Enter the current password and the new password twice. The form requires at least eight characters. DailyFlow sends these credentials directly to Firebase Authentication. The member recovery form excludes admins, managers, archived and disabled accounts. Existing admin passwords cannot be edited in People.
 
 For maintainers, the backend accepts the deployed Firebase web configuration using a pinned API key fingerprint. When rotating the public web key, configure FIREBASE_WEB_API_KEY on the backend for the same Firebase project or update the fingerprint. Keep Firebase service credentials separate. Firebase controls its own account recovery outside DailyFlow.
+
+## Sign-in reliability
+
+The Vercel site proxies /api/health, /api/auth/login and /api/auth/profile to the Render service. Keep the three destinations in frontend/vercel.json aligned with the backend hostname. Session responses are private and must never be cached. Other endpoints continue using VITE_API_BASE_URL. Local development uses Vite or the configured API URL.
+
+Opening the login page makes one health request. After Firebase sign-in the app retries only read-only session checks for up to about 90 seconds on temporary connection failures, gateway timeouts or startup HTML. A rejected credential or permission error stops immediately. No background keep-alive runs.

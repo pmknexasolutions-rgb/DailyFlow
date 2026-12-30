@@ -1,8 +1,31 @@
 {
   "rewrites": [
     {
+      "source": "/api/health",
+      "destination": "https://dailyflow-backend-1dx5.onrender.com/api/health"
+    },
+    {
+      "source": "/api/auth/login",
+      "destination": "https://dailyflow-backend-1dx5.onrender.com/api/auth/login"
+    },
+    {
+      "source": "/api/auth/profile",
+      "destination": "https://dailyflow-backend-1dx5.onrender.com/api/auth/profile"
+    },
+    {
       "source": "/((?!.*\\.).*)",
       "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/auth/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
     }
   ]
 }

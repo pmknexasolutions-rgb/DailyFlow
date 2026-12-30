@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -7,6 +7,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { auth, isFirebaseConfigured } from "../services/firebase";
+import { loadSession } from "../services/session";
 import { authApi } from "../services/api";
 
 const AuthContext = createContext(null);
@@ -14,6 +15,7 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const signingIn = useRef(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -22,6 +24,7 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
       setFirebaseUser(fbUser);
       if (!fbUser) {
@@ -30,26 +33,33 @@ export function AuthProvider({ children }) {
         return;
       }
 
+      if (signingIn.current) return;
       try {
-        const res = await authApi.profile();
-        setProfile(res.data.user);
+        const user = await loadSession("profile", fbUser);
+        if (active && auth.currentUser === fbUser && !signingIn.current) setProfile(user);
       } catch {
-        setProfile(null);
+        if (active && auth.currentUser === fbUser && !signingIn.current) setProfile(null);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     });
 
-    return () => unsubscribe();
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   const login = async (email, password) => {
     if (!auth) throw new Error("Firebase is not configured.");
-    const cred = await signInWithEmailAndPassword(auth, email, password);
-    const token = await cred.user.getIdToken();
-    const res = await authApi.login(token);
-    setProfile(res.data.user);
-    return res.data.user;
+    signingIn.current = true;
+    try {
+      const {user} = await signInWithEmailAndPassword(auth, email, password);
+      const account = await loadSession("login", user);
+      if (auth.currentUser !== user) throw new Error("Your session changed. Please sign in again.");
+      setProfile(account);
+      return account;
+    } finally {
+      signingIn.current = false;
+      setLoading(false);
+    }
   };
 
   const registerMember = async (name, email, password) => {
