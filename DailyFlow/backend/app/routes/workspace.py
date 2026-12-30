@@ -200,6 +200,8 @@ def storage_connect():
 
 def sheet_row(doc):
     record = dict(doc.to_dict(),id=doc.id)
+    for hidden in ("noticeId","approverEmail","leadUid","routedAt","replyEnabled","resent"):
+        record.pop(hidden,None)
     content = json.dumps(record,sort_keys=True,ensure_ascii=False)
     return [record.get(k,"") for k in ("id","name","email","kind","start","end","out",
             "back","reason","status","decidedAt")] + [content,signature("history:"+content)]
@@ -341,3 +343,64 @@ def trash():
         queue.document(snap.id).delete()
         return dict(removed=1, more=True)
     return dict(removed=0, more=False)
+
+
+# Dedicated read-only Gmail script. Its OIDC audience cannot access storage,
+# the manager's add-on routes or any other DailyFlow API.
+def reply_config():
+    return collection("organization").document("lead_replies")
+
+
+@company.get("/google/replies/status")
+@require_auth
+def replies_status():
+    if not manager():
+        abort(403)
+    return {"connected":bool((reply_config().get().to_dict() or {}).get("aud"))}
+
+
+@company.post("/google/replies/setup")
+@require_auth
+def replies_setup():
+    if not manager() or not secret():
+        abort(403)
+    code = secrets.token_urlsafe(32)
+    collection("organization").document("replies_pair").set({
+        "uid":g.current_user["uid"], "until":time.time()+1800,
+        "digest":hashlib.sha256(code.encode()).hexdigest()})
+    root = SOURCES.parent / "services"
+    return {"script":(root / "replies.gs").read_text().replace("__PAIR__", code),
+            "manifest":(root / "reply_manifest.json").read_text()}
+
+
+@company.post("/google/replies/pair")
+def replies_pair():
+    ref = collection("organization").document("replies_pair")
+    snap = ref.get()
+    data = snap.to_dict() or {}
+    if time.time() >= data.get("until",0) or not hmac.compare_digest(
+            data["digest"], hashlib.sha256(field("code",80).encode()).hexdigest()):
+        abort(403)
+    owner(data["uid"])
+    claims = google_identity()
+    if claims["aud"] == settings().get("aud"):
+        return {"error":"Create a separate Apps Script project for replies."},409
+    batch = fs.db.batch()
+    batch.delete(ref,option=fs.db.write_option(last_update_time=snap.update_time))
+    batch.set(reply_config(),dict(uid=data["uid"],aud=claims["aud"],sub=claims["sub"]))
+    batch.commit()
+    return {"connected":True}
+
+
+@company.post("/google/replies/decide")
+def reply_decision():
+    state = reply_config().get().to_dict() or {}
+    google_identity(state)
+    owner(state["uid"])
+    key = field("id",32)
+    command = field("command",8)
+    if not re.fullmatch("[a-f0-9]{32}",key) or command not in ("APPROVE","REJECT"):
+        abort(400)
+    result = decide_as(key,None,reply=dict(sender=field("sender",254).lower(),
+        proof=field("proof",43),status="Approved" if command=="APPROVE" else "Declined"))
+    return {"processed":"mail" in result}

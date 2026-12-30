@@ -83,7 +83,7 @@ Admins can delete a task from its team project or the Tasks list. This also remo
 
 ## Leave and permissions
 
-Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. Requests and reasons are visible to the requester and the designated manager at pmknexasolutions@gmail.com. Approval and decline are final. Approved full-day leave automatically takes precedence in Attendance for every date in the inclusive range. Outside permissions and declined requests leave the register unchanged. After archiving, only the employee ID and dates remain for attendance.
+Sign in and open Leave & permissions. Choose leave dates or a date with departure and return times in India. The requester and designated manager can see requests. The current team lead can also see and decide pending requests for their other teammates. A lead’s own requests and requests without an active lead route to the manager. Approval and decline are final. Approved full-day leave automatically takes precedence in Attendance for every date in the inclusive range. Outside permissions and declined requests leave the register unchanged. After archiving, only the employee ID and dates remain for attendance.
 
 For a deployed web app, choose Connect Gmail → Web app URL. Paste the Google Apps Script URL ending in /exec and verify. If doPost is missing, use Copy web app script, replace the entire Code.gs file and deploy a new version. A successful connection replaces the previous method. Remove the old timer if switching from the private script.
 
@@ -120,3 +120,9 @@ For maintainers, the backend accepts the deployed Firebase web configuration usi
 The Vercel site proxies /api/health, /api/auth/login and /api/auth/profile to the Render service. Keep the three destinations in frontend/vercel.json aligned with the backend hostname. Session responses are private and must never be cached. Other endpoints continue using VITE_API_BASE_URL. Local development uses Vite or the configured API URL.
 
 Opening the login page makes one health request. After Firebase sign-in the app retries only read-only session checks for up to about 90 seconds on temporary connection failures, gateway timeouts or startup HTML. A rejected credential or permission error stops immediately. No background keep-alive runs.
+
+## Email replies from team leads
+
+The manager opens Leave & permissions → Team lead email replies. Create a new private standalone Apps Script project in the manager mailbox. Do not edit the existing sender or Workspace add-on. Enable the manifest under Project Settings. Replace appsscript.json and Code.gs using the corresponding copy buttons. Save and run connectReplies within 30 minutes. Review the Gmail read-only permission, which allows reading the entire mailbox. No web deployment is needed. Only the manager grants access. Check reply connection confirms pairing. Verify the checkReplies trigger under Apps Script → Triggers.
+
+From the exact registered lead address, reply to a new request with just APPROVE or REJECT as the first line. Keep the subject intact. Approval is final. The script checks every five minutes, processes plain-text replies with Gmail authentication results, and sends only the sender, decision and signed request reference to DailyFlow. It does not mark mail as read. Unverified, expired, forwarded without reply headers, automated or ambiguous replies can be ignored. If the decision remains pending, use the signed-in DailyFlow review link. For old pending requests or a lead change, the manager can resend to the current approver. This invalidates the earlier code. Codes expire after 14 days. Leads’ own requests continue through the manager panel.

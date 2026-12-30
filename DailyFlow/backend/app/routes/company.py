@@ -11,8 +11,9 @@ from werkzeug.exceptions import BadRequest
 from app.middleware.auth_middleware import require_auth
 from app.services.firebase_service import firebase_service as fs, utc_now_iso
 
+from app.services.routing import MANAGER, route, team_lead, ticket
+
 company = Blueprint("company", __name__)
-MANAGER = "pmknexasolutions@gmail.com"
 APP = "https://dailyflow-nine-kappa.vercel.app"
 IST = timezone(timedelta(hours=5, minutes=30))
 CATEGORIES = ("Interns", "Employees", "Clients", "Vendors")
@@ -121,31 +122,47 @@ def directory(key=None):
 
 
 def email_fields(record, key):
-    """Only email the configured manager or the original requester's saved address."""
+    """Use the server-selected approver or the saved applicant address."""
     pending = record["status"] == "Pending"
     kind = record["kind"]
     when = record["start"] + " to " + record["end"]
     if record["out"]:
         when += f" ({record['out']} to {record['back']} IST)"
-    recipient = MANAGER if pending else record["email"]
+    recipient = record.get("approverEmail", MANAGER) if pending else record["email"]
     link = f"{APP}/requests?request={key}"
     if pending:
         subject = f"DailyFlow · New {kind.lower()} request"
-        text = (f"{record['name']} ({record['email']}) requested {kind.lower()}.\n"
-                f"When: {when}\nReason: {record['reason']}\n\n"
-                f"Open PMK DailyFlow in the Gmail side panel to approve or reject. Alternatively, review in DailyFlow:\n{link}")
+        instructions = "Open PMK DailyFlow in the Gmail side panel to approve or reject."
+        if record.get("leadUid"):
+            instructions = "Sign in to DailyFlow with your team lead account to decide this request."
+            if record.get("replyEnabled"):
+                subject = f"DailyFlow - New {kind.lower()} request [DF-{key}-{ticket(record,key)}]"
+                instructions = ("Reply with just APPROVE or REJECT on the first line within 14 days. "
+                                "Keep the subject unchanged. Do not forward this email. "
+                                "Replies are checked every five minutes. You can also use DailyFlow.")
+        text = (f"{instructions}\n\n{record['name']} ({record['email']}) requested {kind.lower()}.\n"
+                f"When: {when}\nReason: {record['reason']}\n\nReview in DailyFlow:\n{link}")
     else:
         status = record["status"].lower()
         subject = f"DailyFlow · {kind} request {status}"
-        text = (f"Hello {record['name']},\n\nYour manager has {status} your "
-                f"{kind.lower()} request.\nWhen: {when}\n\nView request:\n{link}")
+        text = (f"Hello {record['name']},\n\nDailyFlow has recorded your "
+                f"{kind.lower()} request as {status}.\nWhen: {when}\n\nView request:\n{link}")
     return recipient, subject, text
+
+
+def mail_job(record, key):
+    suffix = ("-" + record["noticeId"]) if record["status"] == "Pending" and (
+        record.get("leadUid") or record.get("resent")) else ""
+    return key + "-" + record["status"] + suffix
 
 
 def deliver(ref, record):
     field_name = "requestMail" if record["status"] == "Pending" else "decisionMail"
-    result = send_notification(*email_fields(record, ref.id), ref.id + "-" + record["status"])
-    ref.update({field_name: result, "awaitingMail": result == "Queued"})
+    result = send_notification(*email_fields(record, ref.id), mail_job(record, ref.id))
+    snap = ref.get()
+    if snap.exists and mail_job(snap.to_dict(),ref.id) == mail_job(record,ref.id):
+        ref.update({field_name: result, "awaitingMail": result == "Queued"},
+                   option=fs.db.write_option(last_update_time=snap.update_time))
     return {"id": ref.id, "mail": result}
 
 
@@ -157,7 +174,19 @@ def leave():
     mine = requests_db.where("uid", "==", user["uid"])
     if request.method == "GET":
         from app.routes.workspace import settings
-        return {"storageReady": bool(settings().get("url")), "items": rows(requests_db if manager() else mine),
+        from app.routes.teams import led_team
+        items = rows(requests_db if manager() else mine)
+        team = None if manager() else led_team()
+        if team and user.get("email","").lower() != MANAGER:
+            for item in rows(requests_db.where("status","==","Pending")):
+                if item["uid"] != user["uid"] and item["uid"] in team["memberIds"]:
+                    items.append(dict(item, review=True))
+            items.sort(key=lambda r:r["createdAt"],reverse=True)
+        for item in items:
+            item["sentToLead"] = bool(item.get("leadUid"))
+            for hidden in ("approverEmail","noticeId","leadUid","routedAt","replyEnabled"):
+                item.pop(hidden,None)
+        return {"storageReady": bool(settings().get("url")), "items": items,
                 "manager": manager(), "mailReady": configured()}
     if manager():
         return {"error": "The manager cannot approve their own requests."}, 403
@@ -185,6 +214,7 @@ def leave():
     record = dict(uid=user["uid"], name=user["name"], email=user["email"],
                   start=start, end=end, kind=kind, out=out, back=back, reason=reason,
                   status="Pending", createdAt=utc_now_iso(), requestMail="Queued")
+    record.update(route(user["uid"]))
     ref = requests_db.document(uuid4().hex)
     ref.create(record)
     return deliver(ref, record), 201
@@ -193,24 +223,33 @@ def leave():
 @company.post("/requests/<key>/decision")
 @require_auth
 def decide(key):
-    if not manager():
-        return {"error": "Manager access required."}, 403
-    return decide_as(key, g.current_user["uid"])
+    return decide_as(key, g.current_user["uid"], require_lead=not manager())
 
 
-def decide_as(key, uid):
+def decide_as(key, uid, require_lead=False, reply=None):
     ref = collection("leave_requests").document(key)
     snap = ref.get()
     if not snap.exists:
+        if reply:
+            return {"ignored": True}
         abort(404)
     record = snap.to_dict()
+    if require_lead:
+        lead = team_lead(record["uid"])
+        if not lead or lead["uid"] != uid:
+            return {"error":"Only the current approver can decide this request."},403
+    if reply:
+        from app.services.routing import valid_reply
+        if not valid_reply(record,key,reply["sender"],reply["proof"]):
+            return {"ignored": True}
+        uid = record["leadUid"]
     if record["status"] != "Pending" or record["uid"] == uid:
         return {"error": "This request cannot be decided. Reload the list."}, 409
-    status = field("status", 12)
+    status = reply["status"] if reply else field("status", 12)
     if status not in ("Approved", "Declined"):
         abort(400, description="Choose approve or decline.")
     patch = dict(status=status, decidedAt=utc_now_iso(), decidedBy=uid,
-                 decisionMail="Queued")
+                 decisionMail="Queued", awaitingMail=False, decisionSource="reply" if reply else "app")
     ref.update(patch, option=fs.db.write_option(last_update_time=snap.update_time))
     return deliver(ref, {**record, **patch})
 
@@ -221,10 +260,15 @@ def retry(key):
     if not manager():
         return {"error": "Manager access required."}, 403
     ref = collection("leave_requests").document(key)
-    record = ref.get().to_dict()
+    snap = ref.get()
+    record = snap.to_dict()
     if not record:
         abort(404)
     state = record.get("requestMail" if record["status"] == "Pending" else "decisionMail")
+    if record["status"] == "Pending" and (state != "Submitted" or (request.get_json(silent=True) or {}).get("resend") is True):
+        patch = dict(route(record["uid"]),requestMail="Queued",awaitingMail=False,resent=True)
+        ref.update(patch,option=fs.db.write_option(last_update_time=snap.update_time))
+        return deliver(ref,{**record,**patch})
     if state == "Submitted":
         return {"error": "Email already accepted."}, 409
     return deliver(ref, record)
@@ -267,23 +311,30 @@ def mail_worker():
         jobs = []
         for doc in records.where("awaitingMail", "==", True).stream():
             record = doc.to_dict()
+            if record["status"] == "Pending" and record.get("leadUid"):
+                lead = team_lead(record["uid"])
+                if not lead or lead["uid"] != record["leadUid"] or lead["email"].lower() != record["approverEmail"]:
+                    patch = dict(route(record["uid"]),resent=True)
+                    records.document(doc.id).update(patch,option=fs.db.write_option(last_update_time=doc.update_time))
+                    record.update(patch)
             to, subject, text = email_fields(record, doc.id)
             if not re.fullmatch(r"[^\s@,;<>]+@[^\s@,;<>]+", to):
                 continue
-            jobs.append(dict(id=doc.id + "-" + record["status"], to=to, subject=subject, text=text))
+            jobs.append(dict(id=mail_job(record,doc.id), to=to, subject=subject, text=text))
             if len(jobs) == 10:
                 break
         return {"jobs": jobs}
     if action not in ("sent", "failed"):
         abort(400)
-    key, _, status = field("id", 55).partition("-")
+    job = field("id", 90)
+    key = job.partition("-")[0]
     if not re.fullmatch("[a-f0-9]{32}", key):
         abort(400)
     ref = records.document(key)
     snap = ref.get()
     record = snap.to_dict() or {}
-    if record.get("status") == status and record.get("awaitingMail"):
-        name = "requestMail" if status == "Pending" else "decisionMail"
+    if record.get("awaitingMail") and mail_job(record,key) == job:
+        name = "requestMail" if record["status"] == "Pending" else "decisionMail"
         ref.update({name: "Submitted" if action == "sent" else "Failed", "awaitingMail": False},
                    option=fs.db.write_option(last_update_time=snap.update_time))
     return {"ok": True}

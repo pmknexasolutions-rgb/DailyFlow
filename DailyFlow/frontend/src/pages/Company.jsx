@@ -21,6 +21,7 @@ import { useAutoRefresh } from "../hooks/useAutoRefresh";
 import api, { membersApi } from "../services/api";
 import { InternAccounts } from "./ManagerMembersPage";
 import "./company.css";
+import ReplySetup from "./ReplySetup";
 import WorkspaceSetup from "./WorkspaceSetup";
 
 const categories = ["Interns", "Employees", "Clients", "Vendors"];
@@ -201,8 +202,7 @@ function Editor({ section, initial, busy, close, save, error }) {
             )}
             {input("reason", "Reason", "area", 1200)}
             <p>
-              Your name, dates, times and reason will be shared with the
-              manager.
+              Your team lead and manager can review the request. Team leads’ own requests go directly to the manager.
             </p>
           </>
         ) : section === "directory" ? (
@@ -307,15 +307,16 @@ function Project({ p, open, manager }) {
 }
 
 function Request({ r, manager, act, busy, ready }) {
+  const reviewer = manager || r.review;
   const pending = r.status === "Pending";
   const mail = pending ? r.requestMail : r.decisionMail;
   return (
     <article className="co-card">
       <div className="co-line">
-        <h3>{manager ? r.name : r.kind}</h3>
+        <h3>{reviewer ? r.name : r.kind}</h3>
         <strong className={"co-" + r.status}>{r.status}</strong>
       </div>
-      {manager && (
+      {reviewer && (
         <p>
           {r.email} · {r.kind}
         </p>
@@ -334,7 +335,7 @@ function Request({ r, manager, act, busy, ready }) {
       <div className="whitespace-pre-wrap">{r.reason}</div>
       <div className="co-line">
         <p>
-          {pending ? "Manager" : "Decision"} email ·{" "}
+          {pending ? (r.sentToLead ? "Team lead" : "Manager") : "Decision"} email ·{" "}
           {mail === accepted ? "Submitted" : mail}
         </p>
         {manager && ready && mail !== accepted && mail !== "Queued" && (
@@ -343,7 +344,10 @@ function Request({ r, manager, act, busy, ready }) {
           </button>
         )}
       </div>
-      {manager && pending && (
+      {manager && ready && pending && mail === accepted && (
+        <button className="text-sm font-semibold text-blue-800 justify-self-start" disabled={busy} onClick={()=>act(r,"resend")}>Resend to current approver</button>
+      )}
+      {reviewer && pending && (
         <div className="co-links">
           <button
             className="co-primary"
@@ -624,6 +628,14 @@ export function Company({ section }) {
     });
   }
   function act(r, status) {
+    if (status==="resend") {
+      if (!window.confirm("Send a fresh request to the current approver? Previous reply codes will stop working.")) return;
+      run(async()=>{
+        saved(await api.post("/requests/"+r.id+"/retry",{resend:true}));
+        await refresh();
+      });
+      return;
+    }
     if (
       status !== "retry" &&
       !window.confirm(
@@ -679,6 +691,7 @@ export function Company({ section }) {
         {manager && requests && (
           <ConnectGmail refresh={refresh} ready={data.mailReady} />
         )}
+        {manager && requests && <ReplySetup />}
         {manager && requests && <WorkspaceSetup refresh={refresh} />}
         {requests && data?.storageReady && (
           <div className="co-tabs">
