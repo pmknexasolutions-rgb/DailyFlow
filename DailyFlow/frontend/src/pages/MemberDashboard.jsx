@@ -1,3 +1,4 @@
+import {Launchpad} from "../components/Modules";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -129,6 +130,7 @@ export function MemberDashboard() {
         </button>
       }
     >
+      <Launchpad />
       <TeamOverview />
       {tasks.some(t=>t.progress<100)&&<section className="bg-white border border-slate-200 rounded-2xl p-5 mb-5">
         <h3 className="font-semibold">Next deadlines</h3>

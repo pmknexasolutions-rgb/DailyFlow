@@ -45,10 +45,6 @@ button:not(:disabled),select {cursor:pointer}
 .access-form button[type=submit]:not(:disabled):hover{transform:translateY(-1px)}
 .workspace{background:#f3f7fc;color:#10294c}
 .pmk-sidebar{height:100dvh;overflow:auto}
-.pmk-sidebar nav{padding-top:26px}
-.pmk-sidebar nav a{padding-block:13px;margin-bottom:6px;border-radius:11px}
-.pmk-sidebar nav a.active{color:white;background:linear-gradient(110deg,#073977,#095bb5);box-shadow:0 4px 11px #174b891f}
-.pmk-sidebar nav a.active:after{content:"";margin-left:auto;width:7px;height:7px;background:#93e676;border-radius:50%}
 .workspace header{height:auto;min-height:76px;padding-block:12px}
 .workspace header h1{letter-spacing:-.03em;font-size:clamp(18px,1.6vw,24px);color:#10294c}
 .workspace main .bg-white.rounded-2xl{border-color:#dfe8f3;box-shadow:0 3px 12px #18375906}
@@ -74,18 +70,6 @@ button:not(:disabled),select {cursor:pointer}
 @media(prefers-reduced-motion:reduce){.team-card,.access-form button{transition:none;transform:none!important}}
 
 /* PMK workspace */
-.pmk-sidebar {background:linear-gradient(168deg,#073e81,#072650 72%);color:white;border:none}
-.pmk-sidebar>div:first-child{background:white;border-bottom:4px solid #82d65b}
-.pmk-sidebar .pmk{width:92px}
-.pmk-sidebar nav a{color:#d8e9ff;font-weight:500}
-.pmk-sidebar nav a:hover{background:#ffffff16;color:white}
-.pmk-sidebar nav a[aria-current=page]{background:#fff;color:#084691;font-weight:650;box-shadow:inset 5px 0 #7ed653}
-.pmk-sidebar nav a[aria-current=page] svg{color:#0860bb}
-.pmk-sidebar>div:last-child{background:#071f4552;border-color:#ffffff20}
-.pmk-sidebar>div:last-child p{color:white}
-.pmk-sidebar>div:last-child p+p{color:#bbd0eb}
-.pmk-sidebar>div:last-child button{background:transparent;border-color:#ffffff38;color:white}
-.pmk-sidebar>div:last-child button:hover{background:#ffffff14}
 .workspace{background:linear-gradient(175deg,#eaf2fb,#f6f9fc 560px)}
 .workspace header{box-shadow:0 2px 12px #09295106}
 .workspace main .pmk-summary,.register-top{background:radial-gradient(ellipse 60% 140% at 108% 120%,#69c960,transparent 65%),linear-gradient(116deg,#072e65,#075ab2 75%,#00899c);color:white}
@@ -99,9 +83,43 @@ button:not(:disabled),select {cursor:pointer}
 .remove-work{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #f1cbd3;border-radius:10px;padding:9px 12px;color:#ab2942;background:#fff8fa;font-size:13px;font-weight:600;flex-shrink:0}
 .remove-work:hover{background:#ffe8ee;border-color:#e8a1b1}
 .workspace main h3{color:#11385e;letter-spacing:-.015em}
-.workspace .pmk-sidebar{background:linear-gradient(165deg,#083968,#09274c 74%,#073955)}
-.workspace .pmk-sidebar nav a[aria-current=page]{box-shadow:inset 4px 0 #74cf61,0 4px 12px #071e3f26}
 .workspace .team-card{background:linear-gradient(145deg,#fff 60%,#f0f7ff)}
 .workspace .team-card:nth-child(3n+2){background:linear-gradient(145deg,#fff 60%,#effaf6)}
 .workspace .team-card:nth-child(3n){background:linear-gradient(145deg,#fff 60%,#eef9fc)}
 .workspace main table thead{background:#eff5fc;color:#254c77}
+.workspace{background:#f6f8fc}
+.pmk-sidebar>div:first-child{flex-shrink:0}
+.modules p{font-size:10px;color:#687b95;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:20px 12px 8px}
+.modules a,.modules button,.launcher a{display:flex;align-items:center;gap:11px;font-size:14px;font-weight:500;padding:10px 12px;width:100%;border-radius:9px;color:#455773;margin:2px 0}
+.modules a:hover,.modules button:hover,.launcher a:hover{background:#f2f7ff;color:#054697}
+.modules .selected,.modules a.active{background:#eaf3ff;color:#034eaa;font-weight:650;box-shadow:inset 3px 0 #6bc653}
+.modules section{border-left:1px solid #d9e4f4;margin:5px 0 6px 20px;padding-left:10px}
+.modules section a{font-size:13px;padding:7px 10px}
+.modules section a.active{box-shadow:none;color:#0854ab;background:#f4f8ff}
+.launcher{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:9px;margin-bottom:24px}
+.launcher a{background:white;border:1px solid #dfe7f2;font-size:13px;color:#19395f;margin:0;gap:8px;padding:14px 12px}
+.launcher svg:first-child{color:#0755ae}
+.launcher a:nth-child(3n+1) svg:first-child{color:#008262}
+@media(max-width:420px){.launcher{grid-template-columns:1fr 1fr}.launcher a{padding:10px 7px;gap:5px}.launcher svg:last-child{display:none}}
+.compact .modules :is(a,button){padding-block:6px}
+.erp{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;font-size:14px;color:#35465d;overflow-wrap:anywhere}
+.erp article,.erp dialog{padding:clamp(15px,2vw,26px);border-radius:16px;border:1px solid #dfe6ef;background:white;box-shadow:0 3px 10px #12355e04}
+.erp dialog{width:min(440px,94vw);margin:auto;max-height:90dvh;color:inherit}
+.erp dialog::backdrop{background:#0b234b70;backdrop-filter:blur(2px)}
+.erp form,.erp form label{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.erp form label{gap:5px;font-size:13px;font-weight:500}
+.erp h2{font-weight:650;font-size:17px;color:#10294c;letter-spacing:-.02em}
+.erp small{color:#596d86;font-size:12px}
+.erp .barline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.erp :is(input:not([type=checkbox]),select,textarea),.erp .minor,.erp .primary{border:1px solid #d7e0ee;background:white;border-radius:9px;padding:9px 12px;max-width:100%;min-width:0;font-size:14px}
+.erp :is(.minor,.primary){display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;color:#0755ae;justify-self:start}
+.erp .primary{background:#074f9e;color:white;border-color:#074f9e}
+.erp .primary:hover{background:#063970}
+.erp .minor:hover{background:#f1f7ff}
+.erp button:disabled{opacity:.6}
+.erp .tag{font-weight:600;font-size:12px;color:#036852;background:#e0faf1;border-radius:7px;padding:4px 9px;text-transform:capitalize}
+.erp [role=alert]{padding:12px;color:#a12242;background:#fff0f2;border-radius:10px}
+@media print{
+ body:has(.printing) :is(aside,header,button,.erp>*:not(.printing),.workspace>div>div){display:none!important}
+ .printing::before{content:"PMK Nexa Solutions  /  DailyFlow";display:block;font-weight:bold;font-size:20px;margin-bottom:25px}
+}

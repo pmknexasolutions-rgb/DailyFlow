@@ -3,6 +3,8 @@ from flask_cors import CORS
 
 from app.config import Config
 from app.routes.attendance import attendance
+from app.routes.accounting import accounting
+from app.routes.operations import operations
 from app.routes.company import company
 from app.routes import workspace
 from app.routes.auth import auth_bp
@@ -37,6 +39,8 @@ def create_app(init_firebase: bool = True, test_config: dict | None = None) -> F
     app.register_blueprint(company, url_prefix="/api")
     app.register_blueprint(teams, url_prefix="/api")
     app.register_blueprint(attendance, url_prefix="/api/attendance")
+    app.register_blueprint(accounting, url_prefix="/api/accounting")
+    app.register_blueprint(operations, url_prefix="/api/operations")
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(tasks_bp, url_prefix="/api/tasks")
     app.register_blueprint(members_bp, url_prefix="/api/members")

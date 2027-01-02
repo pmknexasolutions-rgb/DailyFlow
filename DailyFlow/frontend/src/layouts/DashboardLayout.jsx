@@ -1,18 +1,8 @@
 import { PMK } from "../components/Brand";
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
-import {
-  BarChart3,
-  BookOpen, CalendarClock, ContactRound,
-  CalendarCheck2,
-  Network,
-  LayoutDashboard,
-  ListTodo,
-  LogOut,
-  KeyRound,
-  Menu,
-  X,
-} from "lucide-react";
+import {ModuleNav,Crumb} from "../components/Modules";
+import {LogOut,KeyRound,Menu,X} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { isAdminRole } from "../components/ProtectedRoute";
 
@@ -23,21 +13,6 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isAdmin = isAdminRole(user?.role);
-  const adminBase = location.pathname.startsWith("/manager") ? "/manager" : "/admin";
-
-  const navItems = isAdmin
-    ? [
-        { to: adminBase, label: "Overview", icon: LayoutDashboard, end: true },
-        { to: `${adminBase}/tasks`, label: "Tasks", icon: ListTodo },
-        { to: `${adminBase}/reports`, label: "Reports", icon: BarChart3 },
-      ]
-    : [{ to: "/member", label: "My dashboard", icon: LayoutDashboard, end: true }];
-
-  navItems.push({ to: "/teams", label: isAdmin ? "Teams" : "My team", icon: Network });
-  navItems.push({ to: "/attendance", label: "Attendance", icon: CalendarCheck2 });
-  navItems.push({to:"/requests", label:"Leave & permissions", icon:CalendarClock}, {to:"/showcase", label:"Company projects", icon:BookOpen});
-  if (isAdmin) navItems.push({to:"/directory", label:"Directory", icon:ContactRound});
-
   const handleLogout = async () => {
     await logout();
     navigate("/login");
@@ -64,31 +39,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
         </button>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto p-3 space-y-1">
-        <p className="px-3.5 pb-3 text-[10px] font-bold uppercase tracking-[.18em] text-blue-200">Workspace</p>
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? "bg-indigo-50 text-indigo-700"
-                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
-                }`
-              }
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              {item.label}
-            </NavLink>
-          );
-        })}
-      </nav>
-
+      <ModuleNav key={location.pathname} close={()=>setSidebarOpen(false)} />
       <div className="shrink-0 p-4 border-t border-slate-100">
         <div className="flex items-center gap-3 mb-3">
           <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center font-semibold text-sm shrink-0">
@@ -104,7 +55,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
               onClick={() => setSidebarOpen(false)}
               aria-label="Change password"
               title="Change password"
-              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/5 text-blue-100 transition-colors hover:bg-white/15 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 aria-[current=page]:bg-white aria-[current=page]:text-blue-800 lg:size-9"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-800 hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-300 aria-[current=page]:bg-white aria-[current=page]:text-blue-800 lg:size-9"
             >
               <KeyRound size={17} aria-hidden="true" />
             </NavLink>
@@ -123,7 +74,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
   );
 
   return (
-    <div className="workspace min-h-screen flex bg-slate-50">
+    <div className={"workspace min-h-screen flex bg-slate-50 "+(localStorage.getItem("pmk-density-"+user.uid)==="compact"?"compact":"")}>
       <aside className="hidden lg:block shrink-0 sticky top-0 h-dvh">{sidebarContent}</aside>
 
       {sidebarOpen && (
@@ -148,7 +99,7 @@ export function DashboardLayout({ children, title, subtitle, action }) {
               <Menu className="w-5 h-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
+              <Crumb/><h1 className="text-base sm:text-lg font-semibold text-slate-900 truncate">
                 {title}
               </h1>
               {subtitle && (

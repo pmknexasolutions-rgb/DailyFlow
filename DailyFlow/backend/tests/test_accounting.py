@@ -1,0 +1,109 @@
+from test_api import client, auth_header
+
+admin = auth_header("token-manager")
+member = auth_header("token-member-1")
+url = "/api/accounting"
+item = dict(
+    kind="invoice",
+    requestId="a" * 32,
+    date="2026-01-01",
+    due="2026-01-31",
+    title="Web development",
+    client="Example",
+    number="Web/01",
+    amount="500.25",
+)
+
+
+def test_private_books(client):
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=member).status_code == 403
+    assert client.post(url, headers=member, json=item).status_code == 403
+    for kind in ("income", "expense"):
+        for bad in ("0", "-1", "0.005", "NaN", "1e4"):
+            assert (
+                client.post(
+                    url, headers=admin, json=dict(item, kind=kind, amount=bad)
+                ).status_code
+                == 400
+            )
+        data = dict(item, kind=kind, requestId=("b" if kind == "income" else "c") * 32)
+        assert client.post(url, headers=admin, json=data).status_code == 201
+        assert client.post(url, headers=admin, json=data).status_code == 200
+    result = client.get(url, headers=admin)
+    assert len(result.json["items"]) == 2
+    assert all(row["amount"] == 50025 for row in result.json["items"])
+    assert "no-store" in result.headers["Cache-Control"]
+
+
+def test_invoice_and_payments(client):
+    def post(path, data):
+        return client.post(path, headers=admin, json=data)
+
+    assert post(url, dict(item, due="2025-12-01")).status_code == 400
+    path = url + "/" + post(url, item).json["id"]
+    assert post(url, dict(item, requestId="c" * 32)).status_code == 409
+    pay = path + "/payment"
+    part = dict(amount="200.10", date="2026-01-05", requestId="b" * 32)
+    assert client.post(pay, headers=member, json=part).status_code == 403
+    assert post(pay, part).status_code == 200
+    assert post(pay, part).status_code == 200
+    assert post(pay, dict(part, requestId="c" * 32, amount="300.16")).status_code == 400
+    assert post(pay, dict(part, requestId="c" * 32, amount="300.15")).status_code == 200
+    assert len(client.get(url, headers=admin).json["items"][0]["payments"]) == 2
+    void = path + "/void"
+    assert post(void, dict(reason="Duplicate")).status_code == 409
+    for key in ["b", "c"]:
+        assert (
+            post(void, dict(reason="Correction", paymentId=key * 32)).status_code == 200
+        )
+    assert post(void, dict(reason="Correction")).status_code == 200
+    assert post(pay, part).status_code == 409
+
+
+def test_payables_and_assets(client):
+    for kind in ["bill", "asset"]:
+        data = dict(item, kind=kind, category="Equipment")
+        if kind == "bill":
+            assert client.post(url, headers=admin, json=data).status_code == 400
+            data["category"] = "Cost of sales"
+        res = client.post(url, headers=admin, json=data)
+        assert res.status_code == 201
+        response = client.post(
+            url + "/" + res.json["id"] + "/payment", headers=admin, json=data
+        )
+        assert response.status_code == (200 if kind == "bill" else 400)
+
+
+def test_registers(client):
+    for section in [
+        "stock",
+        "buying",
+        "selling",
+        "manufacturing",
+        "quality",
+        "support",
+    ]:
+        path = "/api/operations/" + section
+        result = client.get(path, headers=admin)
+        stages = result.json["stages"]
+        data = dict(item, stage=stages[0], detail="Supplier", quantity="10")
+        if section != "support":
+            assert client.get(path, headers=member).status_code == 403
+            assert client.post(path, headers=member, json=data).status_code == 403
+        assert client.post(path, headers=admin, json=data).status_code == 201
+        assert client.post(path, headers=admin, json=data).status_code == 200
+        change = dict(data, previous=stages[0], stage=stages[1], update=True)
+        assert client.post(path, headers=member, json=change).status_code == 403
+        assert client.post(path, headers=admin, json=change).status_code == (
+            403 if section == "stock" else 200
+        )
+        if section == "support":
+            assert not client.get(path, headers=member).json["items"]
+            assert (
+                client.post(
+                    path, headers=member, json=dict(data, requestId="c" * 32)
+                ).status_code
+                == 201
+            )
+            assert len(client.get(path, headers=member).json["items"]) == 1
