@@ -1,0 +1,2482 @@
+{
+  "date": "2027-01-02",
+  "environment": "Local in-process Flask WSGI, TESTING, FakeAuth + FakeFirestore, no sockets",
+  "workers": 8,
+  "profiles": {
+    "members": 135,
+    "leads": 10,
+    "admins": 5
+  },
+  "notes": [
+    "Uniform 200\u2013550 ms think time. Stages drain in-flight requests. Identities reused above 150.",
+    "Latency includes queue and client time. Timeouts count >=20s or HTTP 408/504.",
+    "All HTTP >=400 count as errors including conflicts. No automatic retries.",
+    "Document operations, one minimum read per query. No indexes, remote latency or quota enforcement.",
+    "CPU process time / wall, includes client. Windows working set or Unix peak RSS. Cache deltas.",
+    "Cold clears before each of 10 requests. Warm repeats that endpoint 10 times."
+  ],
+  "consistency": {
+    "payment": {
+      "statuses": {
+        "409": 7,
+        "200": 1
+      },
+      "writes": 1,
+      "replay": 200,
+      "persisted": 1
+    },
+    "attendance": {
+      "statuses": {
+        "409": 7,
+        "200": 1
+      },
+      "writes": 1,
+      "version": 1
+    }
+  },
+  "benchmark": [
+    {
+      "path": "/dashboard/member",
+      "cold": {
+        "reads": 60,
+        "reads_per_call": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "ms": {
+          "avg": 1.476,
+          "median": 1.073,
+          "p90": 2.042,
+          "p95": 4.042,
+          "p99": 4.042
+        }
+      },
+      "warm": {
+        "reads": 10,
+        "reads_per_call": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ms": {
+          "avg": 0.709,
+          "median": 0.707,
+          "p90": 0.774,
+          "p95": 0.819,
+          "p99": 0.819
+        }
+      }
+    },
+    {
+      "path": "/teams",
+      "cold": {
+        "reads": 640,
+        "reads_per_call": [
+          64,
+          64,
+          64,
+          64,
+          64,
+          64,
+          64,
+          64,
+          64,
+          64
+        ],
+        "ms": {
+          "avg": 3.787,
+          "median": 3.353,
+          "p90": 5.033,
+          "p95": 5.594,
+          "p99": 5.594
+        }
+      },
+      "warm": {
+        "reads": 20,
+        "reads_per_call": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2
+        ],
+        "ms": {
+          "avg": 2.823,
+          "median": 2.735,
+          "p90": 3.288,
+          "p95": 4.493,
+          "p99": 4.493
+        }
+      }
+    },
+    {
+      "path": "/dashboard/manager",
+      "cold": {
+        "reads": 6060,
+        "reads_per_call": [
+          606,
+          606,
+          606,
+          606,
+          606,
+          606,
+          606,
+          606,
+          606,
+          606
+        ],
+        "ms": {
+          "avg": 26.542,
+          "median": 26.793,
+          "p90": 30.538,
+          "p95": 32.422,
+          "p99": 32.422
+        }
+      },
+      "warm": {
+        "reads": 10,
+        "reads_per_call": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ms": {
+          "avg": 11.325,
+          "median": 11.251,
+          "p90": 14.281,
+          "p95": 15.447,
+          "p99": 15.447
+        }
+      }
+    },
+    {
+      "path": "/members",
+      "cold": {
+        "reads": 5810,
+        "reads_per_call": [
+          581,
+          581,
+          581,
+          581,
+          581,
+          581,
+          581,
+          581,
+          581,
+          581
+        ],
+        "ms": {
+          "avg": 22.957,
+          "median": 22.642,
+          "p90": 28.616,
+          "p95": 29.118,
+          "p99": 29.118
+        }
+      },
+      "warm": {
+        "reads": 10,
+        "reads_per_call": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ms": {
+          "avg": 5.907,
+          "median": 6.284,
+          "p90": 7.438,
+          "p95": 7.607,
+          "p99": 7.607
+        }
+      }
+    },
+    {
+      "path": "/accounting",
+      "cold": {
+        "reads": 60,
+        "reads_per_call": [
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "ms": {
+          "avg": 1.23,
+          "median": 1.299,
+          "p90": 1.346,
+          "p95": 1.496,
+          "p99": 1.496
+        }
+      },
+      "warm": {
+        "reads": 10,
+        "reads_per_call": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ms": {
+          "avg": 1.09,
+          "median": 1.081,
+          "p90": 1.128,
+          "p95": 1.248,
+          "p99": 1.248
+        }
+      }
+    },
+    {
+      "path": "/dashboard/reports",
+      "cold": {
+        "reads": 7310,
+        "reads_per_call": [
+          731,
+          731,
+          731,
+          731,
+          731,
+          731,
+          731,
+          731,
+          731,
+          731
+        ],
+        "ms": {
+          "avg": 24.64,
+          "median": 23.973,
+          "p90": 28.638,
+          "p95": 31.75,
+          "p99": 31.75
+        }
+      },
+      "warm": {
+        "reads": 10,
+        "reads_per_call": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "ms": {
+          "avg": 6.623,
+          "median": 5.897,
+          "p90": 8.836,
+          "p95": 9.782,
+          "p99": 9.782
+        }
+      }
+    }
+  ],
+  "stages": [
+    {
+      "users": 10,
+      "seconds": 5.006,
+      "requests": 131,
+      "rps": 26.17,
+      "ms": {
+        "avg": 4.418,
+        "median": 3.218,
+        "p90": 8.063,
+        "p95": 11.74,
+        "p99": 29.193
+      },
+      "errors": 1,
+      "error_pct": 0.763,
+      "conflicts": 1,
+      "timeouts": 0,
+      "cpu_one_core_pct": 6.55,
+      "memory_start_mib": 56.8,
+      "memory_end_mib": 57.75,
+      "reads": 3524,
+      "writes": 37,
+      "cache_hit_pct": 86.53,
+      "cache": {
+        "users": {
+          "hits": 246,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 2,
+          "misses": 2,
+          "hit_pct": 50.0
+        },
+        "dashboards": {
+          "hits": 0,
+          "misses": 19,
+          "hit_pct": 0.0
+        },
+        "teams_overview": {
+          "hits": 9,
+          "misses": 18,
+          "hit_pct": 33.33
+        },
+        "accounting": {
+          "hits": 0,
+          "misses": 1,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 17,
+          "writes": 0,
+          "requests": 17,
+          "200": 17,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 110,
+          "writes": 0,
+          "requests": 17,
+          "200": 17,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 606,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 516,
+          "writes": 0,
+          "requests": 21,
+          "200": 21,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 1006,
+          "writes": 0,
+          "requests": 18,
+          "200": 18,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 237,
+          "writes": 0,
+          "requests": 10,
+          "200": 10,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 45,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 49,
+          "writes": 1,
+          "requests": 2,
+          "200": 1,
+          "errors": 1,
+          "timeouts": 0,
+          "409": 1
+        },
+        "POST /api/tasks": {
+          "reads": 9,
+          "writes": 4,
+          "requests": 2,
+          "201": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 100,
+          "writes": 0,
+          "requests": 11,
+          "200": 11,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 8,
+          "writes": 4,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0,
+          "Approved": 1,
+          "Declined": 1
+        },
+        "GET /api/accounting/mine": {
+          "reads": 18,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 54,
+          "writes": 27,
+          "requests": 9,
+          "201": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 6,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 2,
+          "writes": 1,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 741,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "A Baseline"
+    },
+    {
+      "users": 50,
+      "seconds": 6.008,
+      "requests": 780,
+      "rps": 129.84,
+      "ms": {
+        "avg": 5.546,
+        "median": 4.246,
+        "p90": 10.256,
+        "p95": 14.663,
+        "p99": 26.428
+      },
+      "errors": 6,
+      "error_pct": 0.769,
+      "conflicts": 6,
+      "timeouts": 0,
+      "cpu_one_core_pct": 21.59,
+      "memory_start_mib": 57.52,
+      "memory_end_mib": 59.14,
+      "reads": 9092,
+      "writes": 221,
+      "cache_hit_pct": 76.35,
+      "cache": {
+        "users": {
+          "hits": 420,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 7,
+          "misses": 5,
+          "hit_pct": 58.33
+        },
+        "dashboards": {
+          "hits": 19,
+          "misses": 99,
+          "hit_pct": 16.1
+        },
+        "teams_overview": {
+          "hits": 88,
+          "misses": 25,
+          "hit_pct": 77.88
+        },
+        "accounting": {
+          "hits": 0,
+          "misses": 3,
+          "hit_pct": 0.0
+        },
+        "operations": {
+          "hits": 1,
+          "misses": 33,
+          "hit_pct": 2.94
+        },
+        "members": {
+          "hits": 1,
+          "misses": 1,
+          "hit_pct": 50.0
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 94,
+          "writes": 0,
+          "requests": 94,
+          "200": 94,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 639,
+          "writes": 0,
+          "requests": 113,
+          "200": 113,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 1219,
+          "writes": 0,
+          "requests": 3,
+          "200": 3,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 1902,
+          "writes": 0,
+          "requests": 149,
+          "200": 149,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 1635,
+          "writes": 0,
+          "requests": 95,
+          "200": 95,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 512,
+          "writes": 0,
+          "requests": 50,
+          "200": 50,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 240,
+          "writes": 0,
+          "requests": 48,
+          "200": 48,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 148,
+          "writes": 1,
+          "requests": 6,
+          "200": 1,
+          "errors": 5,
+          "timeouts": 0,
+          "409": 5
+        },
+        "GET /api/requests": {
+          "reads": 378,
+          "writes": 0,
+          "requests": 54,
+          "200": 54,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks": {
+          "reads": 28,
+          "writes": 12,
+          "requests": 6,
+          "201": 6,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 96,
+          "writes": 0,
+          "requests": 48,
+          "200": 48,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 288,
+          "writes": 144,
+          "requests": 48,
+          "201": 48,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 12,
+          "writes": 0,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 22,
+          "writes": 8,
+          "requests": 5,
+          "200": 4,
+          "errors": 1,
+          "timeouts": 0,
+          "Declined": 2,
+          "409": 1,
+          "Approved": 2
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 4,
+          "writes": 2,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 1560,
+          "writes": 0,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 147,
+          "writes": 0,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 24,
+          "writes": 18,
+          "requests": 6,
+          "201": 6,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 67,
+          "writes": 0,
+          "requests": 34,
+          "200": 34,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 72,
+          "writes": 36,
+          "requests": 12,
+          "201": 12,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 5,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "B Normal"
+    },
+    {
+      "users": 100,
+      "seconds": 7.001,
+      "requests": 1810,
+      "rps": 258.52,
+      "ms": {
+        "avg": 7.699,
+        "median": 4.323,
+        "p90": 17.661,
+        "p95": 27.99,
+        "p99": 53.95
+      },
+      "errors": 10,
+      "error_pct": 0.552,
+      "conflicts": 10,
+      "timeouts": 0,
+      "cpu_one_core_pct": 54.01,
+      "memory_start_mib": 58.89,
+      "memory_end_mib": 60.06,
+      "reads": 20712,
+      "writes": 472,
+      "cache_hit_pct": 73.54,
+      "cache": {
+        "users": {
+          "hits": 582,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 18,
+          "misses": 8,
+          "hit_pct": 69.23
+        },
+        "dashboards": {
+          "hits": 90,
+          "misses": 202,
+          "hit_pct": 30.82
+        },
+        "teams_overview": {
+          "hits": 273,
+          "misses": 38,
+          "hit_pct": 87.78
+        },
+        "accounting": {
+          "hits": 1,
+          "misses": 4,
+          "hit_pct": 20.0
+        },
+        "operations": {
+          "hits": 3,
+          "misses": 92,
+          "hit_pct": 3.16
+        },
+        "members": {
+          "hits": 0,
+          "misses": 4,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 196,
+          "writes": 0,
+          "requests": 196,
+          "200": 196,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 1351,
+          "writes": 0,
+          "requests": 280,
+          "200": 280,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 3066,
+          "writes": 0,
+          "requests": 8,
+          "200": 8,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 5007,
+          "writes": 0,
+          "requests": 371,
+          "200": 371,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 3311,
+          "writes": 0,
+          "requests": 248,
+          "200": 248,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 1089,
+          "writes": 0,
+          "requests": 118,
+          "200": 118,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 500,
+          "writes": 0,
+          "requests": 100,
+          "200": 100,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 325,
+          "writes": 3,
+          "requests": 12,
+          "200": 3,
+          "errors": 9,
+          "timeouts": 0,
+          "409": 9
+        },
+        "POST /api/tasks": {
+          "reads": 51,
+          "writes": 22,
+          "requests": 11,
+          "201": 11,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 670,
+          "writes": 0,
+          "requests": 107,
+          "200": 107,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 192,
+          "writes": 0,
+          "requests": 96,
+          "200": 96,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 19,
+          "writes": 0,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 37,
+          "writes": 14,
+          "requests": 8,
+          "200": 7,
+          "errors": 1,
+          "timeouts": 0,
+          "Approved": 3,
+          "Declined": 4,
+          "409": 1
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 576,
+          "writes": 288,
+          "requests": 96,
+          "201": 96,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 8,
+          "writes": 4,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 3285,
+          "writes": 0,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 584,
+          "writes": 0,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 187,
+          "writes": 0,
+          "requests": 95,
+          "200": 95,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 180,
+          "writes": 90,
+          "requests": 30,
+          "201": 30,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 68,
+          "writes": 51,
+          "requests": 17,
+          "201": 17,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 10,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "C Medium"
+    },
+    {
+      "users": 150,
+      "seconds": 20.007,
+      "requests": 7433,
+      "rps": 371.52,
+      "ms": {
+        "avg": 13.537,
+        "median": 6.801,
+        "p90": 31.974,
+        "p95": 49.824,
+        "p99": 106.637
+      },
+      "errors": 34,
+      "error_pct": 0.457,
+      "conflicts": 34,
+      "timeouts": 0,
+      "cpu_one_core_pct": 70.76,
+      "memory_start_mib": 58.79,
+      "memory_end_mib": 62.66,
+      "reads": 92393,
+      "writes": 2187,
+      "cache_hit_pct": 78.48,
+      "cache": {
+        "users": {
+          "hits": 3017,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 87,
+          "misses": 11,
+          "hit_pct": 88.78
+        },
+        "dashboards": {
+          "hits": 404,
+          "misses": 632,
+          "hit_pct": 39.0
+        },
+        "teams_overview": {
+          "hits": 951,
+          "misses": 227,
+          "hit_pct": 80.73
+        },
+        "accounting": {
+          "hits": 7,
+          "misses": 15,
+          "hit_pct": 31.82
+        },
+        "operations": {
+          "hits": 88,
+          "misses": 351,
+          "hit_pct": 20.05
+        },
+        "members": {
+          "hits": 4,
+          "misses": 14,
+          "hit_pct": 22.22
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 576,
+          "writes": 0,
+          "requests": 576,
+          "200": 576,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 5032,
+          "writes": 0,
+          "requests": 996,
+          "200": 996,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 9524,
+          "writes": 0,
+          "requests": 21,
+          "200": 21,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 15768,
+          "writes": 0,
+          "requests": 1496,
+          "200": 1496,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 15951,
+          "writes": 0,
+          "requests": 998,
+          "200": 998,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 6445,
+          "writes": 0,
+          "requests": 555,
+          "200": 555,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 2575,
+          "writes": 0,
+          "requests": 515,
+          "200": 515,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 3805,
+          "writes": 17,
+          "requests": 49,
+          "200": 17,
+          "errors": 32,
+          "timeouts": 0,
+          "409": 32
+        },
+        "GET /api/requests": {
+          "reads": 5575,
+          "writes": 0,
+          "requests": 513,
+          "200": 513,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks": {
+          "reads": 226,
+          "writes": 98,
+          "requests": 49,
+          "201": 49,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 931,
+          "writes": 0,
+          "requests": 451,
+          "200": 451,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 2616,
+          "writes": 1308,
+          "requests": 436,
+          "201": 436,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 158,
+          "writes": 64,
+          "requests": 33,
+          "200": 32,
+          "errors": 1,
+          "timeouts": 0,
+          "Declined": 17,
+          "Approved": 15,
+          "409": 1
+        },
+        "GET /api/accounting": {
+          "reads": 552,
+          "writes": 0,
+          "requests": 19,
+          "200": 19,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 38,
+          "writes": 19,
+          "requests": 19,
+          "200": 19,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 18384,
+          "writes": 0,
+          "requests": 19,
+          "200": 19,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 2048,
+          "writes": 0,
+          "requests": 18,
+          "200": 18,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 790,
+          "writes": 0,
+          "requests": 439,
+          "200": 439,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 340,
+          "writes": 255,
+          "requests": 85,
+          "201": 85,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 907,
+          "writes": 426,
+          "requests": 143,
+          "201": 142,
+          "errors": 1,
+          "timeouts": 0,
+          "409": 1
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 152,
+          "writes": 0,
+          "requests": 3,
+          "200": 3,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "D Peak"
+    },
+    {
+      "users": 10,
+      "seconds": 2.017,
+      "requests": 55,
+      "rps": 27.27,
+      "ms": {
+        "avg": 5.925,
+        "median": 4.299,
+        "p90": 12.867,
+        "p95": 15.008,
+        "p99": 29.674
+      },
+      "errors": 0,
+      "error_pct": 0.0,
+      "conflicts": 0,
+      "timeouts": 0,
+      "cpu_one_core_pct": 10.84,
+      "memory_start_mib": 62.43,
+      "memory_end_mib": 62.68,
+      "reads": 2049,
+      "writes": 1,
+      "cache_hit_pct": 86.42,
+      "cache": {
+        "users": {
+          "hits": 130,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 1,
+          "misses": 2,
+          "hit_pct": 33.33
+        },
+        "dashboards": {
+          "hits": 0,
+          "misses": 10,
+          "hit_pct": 0.0
+        },
+        "teams_overview": {
+          "hits": 9,
+          "misses": 10,
+          "hit_pct": 47.37
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 10,
+          "writes": 0,
+          "requests": 10,
+          "200": 10,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 54,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 606,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 472,
+          "writes": 0,
+          "requests": 10,
+          "200": 10,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 625,
+          "writes": 0,
+          "requests": 10,
+          "200": 10,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 237,
+          "writes": 0,
+          "requests": 10,
+          "200": 10,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 25,
+          "writes": 1,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 20,
+          "writes": 0,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "E Spike"
+    },
+    {
+      "users": 150,
+      "seconds": 6.011,
+      "requests": 2272,
+      "rps": 377.95,
+      "ms": {
+        "avg": 16.066,
+        "median": 7.495,
+        "p90": 41.799,
+        "p95": 64.77,
+        "p99": 105.098
+      },
+      "errors": 10,
+      "error_pct": 0.44,
+      "conflicts": 10,
+      "timeouts": 0,
+      "cpu_one_core_pct": 66.28,
+      "memory_start_mib": 62.68,
+      "memory_end_mib": 62.98,
+      "reads": 24512,
+      "writes": 662,
+      "cache_hit_pct": 72.3,
+      "cache": {
+        "users": {
+          "hits": 783,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 20,
+          "misses": 9,
+          "hit_pct": 68.97
+        },
+        "dashboards": {
+          "hits": 37,
+          "misses": 293,
+          "hit_pct": 11.21
+        },
+        "teams_overview": {
+          "hits": 301,
+          "misses": 52,
+          "hit_pct": 85.27
+        },
+        "accounting": {
+          "hits": 1,
+          "misses": 5,
+          "hit_pct": 16.67
+        },
+        "operations": {
+          "hits": 4,
+          "misses": 75,
+          "hit_pct": 5.06
+        },
+        "members": {
+          "hits": 0,
+          "misses": 5,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/tasks": {
+          "reads": 4857,
+          "writes": 0,
+          "requests": 439,
+          "200": 439,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 730,
+          "writes": 0,
+          "requests": 146,
+          "200": 146,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks": {
+          "reads": 70,
+          "writes": 30,
+          "requests": 15,
+          "201": 15,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/auth/profile": {
+          "reads": 276,
+          "writes": 0,
+          "requests": 276,
+          "200": 276,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 385,
+          "writes": 5,
+          "requests": 15,
+          "200": 5,
+          "errors": 10,
+          "timeouts": 0,
+          "409": 10
+        },
+        "GET /api/dashboard/member": {
+          "reads": 1889,
+          "writes": 0,
+          "requests": 316,
+          "200": 316,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 3702,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 956,
+          "writes": 0,
+          "requests": 161,
+          "200": 161,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 53,
+          "writes": 22,
+          "requests": 11,
+          "200": 11,
+          "errors": 0,
+          "timeouts": 0,
+          "Approved": 5,
+          "Declined": 6
+        },
+        "GET /api/accounting/mine": {
+          "reads": 290,
+          "writes": 0,
+          "requests": 145,
+          "200": 145,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 4059,
+          "writes": 0,
+          "requests": 290,
+          "200": 290,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 870,
+          "writes": 435,
+          "requests": 145,
+          "201": 145,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 1013,
+          "writes": 0,
+          "requests": 149,
+          "200": 149,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 26,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 10,
+          "writes": 5,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 4156,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 730,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 154,
+          "writes": 0,
+          "requests": 79,
+          "200": 79,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 2,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 192,
+          "writes": 96,
+          "requests": 32,
+          "201": 32,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 92,
+          "writes": 69,
+          "requests": 23,
+          "201": 23,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "E Spike"
+    },
+    {
+      "users": 150,
+      "seconds": 5.001,
+      "requests": 1945,
+      "rps": 388.89,
+      "ms": {
+        "avg": 10.453,
+        "median": 6.32,
+        "p90": 21.737,
+        "p95": 33.671,
+        "p99": 81.088
+      },
+      "errors": 14,
+      "error_pct": 0.72,
+      "conflicts": 14,
+      "timeouts": 0,
+      "cpu_one_core_pct": 62.17,
+      "memory_start_mib": 61.35,
+      "memory_end_mib": 62.52,
+      "reads": 19860,
+      "writes": 468,
+      "cache_hit_pct": 72.81,
+      "cache": {
+        "users": {
+          "hits": 636,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 19,
+          "misses": 11,
+          "hit_pct": 63.33
+        },
+        "dashboards": {
+          "hits": 5,
+          "misses": 287,
+          "hit_pct": 1.71
+        },
+        "teams_overview": {
+          "hits": 285,
+          "misses": 40,
+          "hit_pct": 87.69
+        },
+        "accounting": {
+          "hits": 0,
+          "misses": 5,
+          "hit_pct": 0.0
+        },
+        "operations": {
+          "hits": 3,
+          "misses": 6,
+          "hit_pct": 33.33
+        },
+        "members": {
+          "hits": 0,
+          "misses": 5,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/auth/profile": {
+          "reads": 237,
+          "writes": 0,
+          "requests": 237,
+          "200": 237,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 1830,
+          "writes": 0,
+          "requests": 280,
+          "200": 280,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 1232,
+          "writes": 0,
+          "requests": 7,
+          "200": 7,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 3961,
+          "writes": 0,
+          "requests": 335,
+          "200": 335,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 3171,
+          "writes": 0,
+          "requests": 280,
+          "200": 280,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 1180,
+          "writes": 0,
+          "requests": 150,
+          "200": 150,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 725,
+          "writes": 0,
+          "requests": 145,
+          "200": 145,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 370,
+          "writes": 2,
+          "requests": 15,
+          "200": 2,
+          "errors": 13,
+          "timeouts": 0,
+          "409": 13
+        },
+        "POST /api/tasks": {
+          "reads": 70,
+          "writes": 30,
+          "requests": 15,
+          "201": 15,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 950,
+          "writes": 0,
+          "requests": 160,
+          "200": 160,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 288,
+          "writes": 0,
+          "requests": 144,
+          "200": 144,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 30,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 52,
+          "writes": 20,
+          "requests": 11,
+          "200": 10,
+          "errors": 1,
+          "timeouts": 0,
+          "Approved": 5,
+          "Declined": 5,
+          "409": 1
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 10,
+          "writes": 5,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 816,
+          "writes": 408,
+          "requests": 136,
+          "201": 136,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 4187,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 730,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 15,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 6,
+          "writes": 3,
+          "requests": 1,
+          "201": 1,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "F Stress"
+    },
+    {
+      "users": 200,
+      "seconds": 5.023,
+      "requests": 2451,
+      "rps": 487.97,
+      "ms": {
+        "avg": 25.882,
+        "median": 10.087,
+        "p90": 56.121,
+        "p95": 139.504,
+        "p99": 254.298
+      },
+      "errors": 11,
+      "error_pct": 0.449,
+      "conflicts": 11,
+      "timeouts": 0,
+      "cpu_one_core_pct": 77.77,
+      "memory_start_mib": 62.52,
+      "memory_end_mib": 62.98,
+      "reads": 29021,
+      "writes": 794,
+      "cache_hit_pct": 79.99,
+      "cache": {
+        "users": {
+          "hits": 822,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 39,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "dashboards": {
+          "hits": 212,
+          "misses": 121,
+          "hit_pct": 63.66
+        },
+        "teams_overview": {
+          "hits": 294,
+          "misses": 69,
+          "hit_pct": 80.99
+        },
+        "accounting": {
+          "hits": 0,
+          "misses": 8,
+          "hit_pct": 0.0
+        },
+        "operations": {
+          "hits": 4,
+          "misses": 140,
+          "hit_pct": 2.78
+        },
+        "members": {
+          "hits": 0,
+          "misses": 5,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/tasks": {
+          "reads": 5188,
+          "writes": 0,
+          "requests": 495,
+          "200": 495,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 1141,
+          "writes": 0,
+          "requests": 321,
+          "200": 321,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 284,
+          "writes": 144,
+          "requests": 48,
+          "201": 48,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 284,
+          "writes": 0,
+          "requests": 144,
+          "200": 144,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 2,
+          "writes": 0,
+          "requests": 1,
+          "200": 1,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 352,
+          "writes": 0,
+          "requests": 176,
+          "200": 176,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 5107,
+          "writes": 0,
+          "requests": 291,
+          "200": 291,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 1008,
+          "writes": 504,
+          "requests": 168,
+          "201": 168,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/auth/profile": {
+          "reads": 128,
+          "writes": 0,
+          "requests": 128,
+          "200": 128,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 116,
+          "writes": 87,
+          "requests": 29,
+          "201": 29,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 2497,
+          "writes": 0,
+          "requests": 6,
+          "200": 6,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 2350,
+          "writes": 0,
+          "requests": 200,
+          "200": 200,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 1282,
+          "writes": 8,
+          "requests": 18,
+          "200": 8,
+          "errors": 10,
+          "timeouts": 0,
+          "409": 10
+        },
+        "POST /api/tasks": {
+          "reads": 78,
+          "writes": 34,
+          "requests": 17,
+          "201": 17,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 915,
+          "writes": 0,
+          "requests": 183,
+          "200": 183,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 1483,
+          "writes": 0,
+          "requests": 195,
+          "200": 195,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 243,
+          "writes": 0,
+          "requests": 7,
+          "200": 7,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 14,
+          "writes": 7,
+          "requests": 7,
+          "200": 7,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 5794,
+          "writes": 0,
+          "requests": 6,
+          "200": 6,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 25,
+          "writes": 10,
+          "requests": 6,
+          "200": 5,
+          "errors": 1,
+          "timeouts": 0,
+          "Approved": 3,
+          "Declined": 2,
+          "409": 1
+        },
+        "GET /api/members": {
+          "reads": 730,
+          "writes": 0,
+          "requests": 5,
+          "200": 5,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "F Stress"
+    },
+    {
+      "users": 250,
+      "seconds": 5.156,
+      "requests": 2816,
+      "rps": 546.17,
+      "ms": {
+        "avg": 56.296,
+        "median": 21.032,
+        "p90": 146.677,
+        "p95": 256.287,
+        "p99": 435.797
+      },
+      "errors": 10,
+      "error_pct": 0.355,
+      "conflicts": 10,
+      "timeouts": 0,
+      "cpu_one_core_pct": 90.31,
+      "memory_start_mib": 62.98,
+      "memory_end_mib": 62.77,
+      "reads": 38598,
+      "writes": 720,
+      "cache_hit_pct": 84.22,
+      "cache": {
+        "users": {
+          "hits": 1039,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 28,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "dashboards": {
+          "hits": 225,
+          "misses": 141,
+          "hit_pct": 61.48
+        },
+        "teams_overview": {
+          "hits": 364,
+          "misses": 76,
+          "hit_pct": 82.73
+        },
+        "accounting": {
+          "hits": 3,
+          "misses": 7,
+          "hit_pct": 30.0
+        },
+        "operations": {
+          "hits": 91,
+          "misses": 101,
+          "hit_pct": 47.4
+        },
+        "members": {
+          "hits": 0,
+          "misses": 3,
+          "hit_pct": 0.0
+        }
+      },
+      "endpoints": {
+        "GET /api/dashboard/member": {
+          "reads": 1349,
+          "writes": 0,
+          "requests": 350,
+          "200": 350,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 6410,
+          "writes": 0,
+          "requests": 620,
+          "200": 620,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/auth/profile": {
+          "reads": 223,
+          "writes": 0,
+          "requests": 223,
+          "200": 223,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 5724,
+          "writes": 0,
+          "requests": 368,
+          "200": 368,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 68,
+          "writes": 28,
+          "requests": 14,
+          "200": 14,
+          "errors": 0,
+          "timeouts": 0,
+          "Approved": 6,
+          "Declined": 8
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 1694,
+          "writes": 5,
+          "requests": 15,
+          "200": 5,
+          "errors": 10,
+          "timeouts": 0,
+          "409": 10
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 8091,
+          "writes": 0,
+          "requests": 7,
+          "200": 7,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks": {
+          "reads": 71,
+          "writes": 32,
+          "requests": 16,
+          "201": 16,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 696,
+          "writes": 348,
+          "requests": 116,
+          "201": 116,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/mine": {
+          "reads": 286,
+          "writes": 0,
+          "requests": 133,
+          "200": 133,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 293,
+          "writes": 0,
+          "requests": 192,
+          "200": 192,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/requests": {
+          "reads": 2687,
+          "writes": 0,
+          "requests": 181,
+          "200": 181,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 2700,
+          "writes": 0,
+          "requests": 231,
+          "200": 231,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 144,
+          "writes": 108,
+          "requests": 36,
+          "201": 36,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 5786,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 405,
+          "writes": 192,
+          "requests": 64,
+          "201": 64,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 438,
+          "writes": 0,
+          "requests": 3,
+          "200": 3,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 67,
+          "writes": 0,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 1105,
+          "writes": 0,
+          "requests": 221,
+          "200": 221,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting": {
+          "reads": 347,
+          "writes": 0,
+          "requests": 8,
+          "200": 8,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 14,
+          "writes": 7,
+          "requests": 7,
+          "200": 7,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "F Stress"
+    },
+    {
+      "users": 300,
+      "seconds": 5.113,
+      "requests": 2703,
+      "rps": 528.68,
+      "ms": {
+        "avg": 195.416,
+        "median": 182.489,
+        "p90": 296.789,
+        "p95": 325.059,
+        "p99": 466.08
+      },
+      "errors": 20,
+      "error_pct": 0.74,
+      "conflicts": 20,
+      "timeouts": 0,
+      "cpu_one_core_pct": 93.21,
+      "memory_start_mib": 62.77,
+      "memory_end_mib": 63.66,
+      "reads": 45682,
+      "writes": 849,
+      "cache_hit_pct": 80.21,
+      "cache": {
+        "users": {
+          "hits": 1331,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "roster": {
+          "hits": 51,
+          "misses": 0,
+          "hit_pct": 100.0
+        },
+        "dashboards": {
+          "hits": 130,
+          "misses": 291,
+          "hit_pct": 30.88
+        },
+        "teams_overview": {
+          "hits": 360,
+          "misses": 108,
+          "hit_pct": 76.92
+        },
+        "accounting": {
+          "hits": 0,
+          "misses": 5,
+          "hit_pct": 0.0
+        },
+        "operations": {
+          "hits": 125,
+          "misses": 82,
+          "hit_pct": 60.39
+        },
+        "members": {
+          "hits": 1,
+          "misses": 7,
+          "hit_pct": 12.5
+        }
+      },
+      "endpoints": {
+        "GET /api/requests": {
+          "reads": 3325,
+          "writes": 0,
+          "requests": 151,
+          "200": 151,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/member": {
+          "reads": 3032,
+          "writes": 0,
+          "requests": 408,
+          "200": 408,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks/<task_id>/updates": {
+          "reads": 894,
+          "writes": 447,
+          "requests": 149,
+          "201": 149,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests/<key>/decision": {
+          "reads": 63,
+          "writes": 26,
+          "requests": 13,
+          "200": 13,
+          "errors": 0,
+          "timeouts": 0,
+          "Approved": 8,
+          "Declined": 5
+        },
+        "GET /api/accounting/mine": {
+          "reads": 337,
+          "writes": 0,
+          "requests": 142,
+          "200": 142,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/tasks": {
+          "reads": 7183,
+          "writes": 0,
+          "requests": 534,
+          "200": 534,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/auth/profile": {
+          "reads": 276,
+          "writes": 0,
+          "requests": 276,
+          "200": 276,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/mine": {
+          "reads": 156,
+          "writes": 117,
+          "requests": 39,
+          "201": 39,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/attendance": {
+          "reads": 4544,
+          "writes": 0,
+          "requests": 146,
+          "200": 146,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/members": {
+          "reads": 1023,
+          "writes": 0,
+          "requests": 8,
+          "200": 8,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/teams": {
+          "reads": 7639,
+          "writes": 0,
+          "requests": 387,
+          "200": 387,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/operations/<section>": {
+          "reads": 289,
+          "writes": 0,
+          "requests": 207,
+          "200": 207,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/projects/<pid>/documents/<did>": {
+          "reads": 520,
+          "writes": 0,
+          "requests": 104,
+          "200": 104,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/accounting/<key>/<operation>": {
+          "reads": 6,
+          "writes": 3,
+          "requests": 3,
+          "200": 3,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "PUT /api/attendance/<day>": {
+          "reads": 4239,
+          "writes": 7,
+          "requests": 26,
+          "200": 7,
+          "errors": 19,
+          "timeouts": 0,
+          "409": 19
+        },
+        "GET /api/dashboard/reports": {
+          "reads": 5164,
+          "writes": 0,
+          "requests": 4,
+          "200": 4,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/requests": {
+          "reads": 531,
+          "writes": 201,
+          "requests": 68,
+          "201": 67,
+          "errors": 1,
+          "timeouts": 0,
+          "409": 1
+        },
+        "GET /api/accounting": {
+          "reads": 270,
+          "writes": 0,
+          "requests": 3,
+          "200": 3,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "POST /api/tasks": {
+          "reads": 113,
+          "writes": 48,
+          "requests": 24,
+          "201": 24,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/dashboard/manager": {
+          "reads": 5926,
+          "writes": 0,
+          "requests": 9,
+          "200": 9,
+          "errors": 0,
+          "timeouts": 0
+        },
+        "GET /api/accounting/reimbursements": {
+          "reads": 152,
+          "writes": 0,
+          "requests": 2,
+          "200": 2,
+          "errors": 0,
+          "timeouts": 0
+        }
+      },
+      "scenario": "F Stress"
+    }
+  ]
+}
