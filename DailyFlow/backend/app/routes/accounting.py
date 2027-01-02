@@ -99,6 +99,9 @@ def books():
     col = fs.db.collection("accounting")
     if request.method == "GET":
         records = [dict(s.to_dict(), id=s.id) for s in col.stream()]
+        for row in records:
+            if "receipts" in row:
+                row["receipts"] = receipt_list(row)
         return {
             "items": sorted(
                 records, key=lambda r: (r["date"], r["createdAt"]), reverse=True
@@ -144,6 +147,7 @@ def submissions():
         }
         view.update(
             id=snap.id,
+            receipts=receipt_list(row),
             void=bool(row.get("void")),
             payments=[
                 {"amount": p["amount"]} for p in row["payments"] if not p.get("void")
@@ -242,3 +246,98 @@ def amend(key, operation):
             patch = {"void": audit}
     ref.update(patch, option=fs.db.write_option(last_update_time=snap.update_time))
     return {"id": key}
+
+
+def receipt_list(row):
+    return [
+        {k: file[k] for k in ("id", "name", "size", "uploadedAt", "role")}
+        for file in row.get("receipts", [])
+    ]
+
+
+@accounting.post("/<key>/receipts")
+@accounting.get("/<key>/receipts/<receipt_id>")
+@require_auth
+def receipts(key, receipt_id=None):
+    from io import BytesIO
+    from hashlib import sha256
+    from uuid import uuid4
+    from flask import send_file
+    from werkzeug.utils import secure_filename
+    from google.api_core.exceptions import FailedPrecondition
+    from app.routes import workspace
+    from app.routes.documents import LIMIT, valid_file
+    from app.routes.teams import queue_trash
+
+    user = g.current_user
+    ref = fs.db.collection("accounting").document(key)
+    snap = ref.get()
+    bill = snap.to_dict() or {}
+    owner = (
+        user.get("role") == "member"
+        and not user.get("removedAt")
+        and bill.get("by") == user["uid"]
+    )
+    if bill.get("kind") != "bill" or not (authorized() or owner):
+        return {"error": "Bill unavailable."}, 404
+    files = bill.get("receipts", [])
+    if receipt_id:
+        meta = next((f for f in files if f["id"] == receipt_id), None)
+        if not meta:
+            return {"error": "Receipt unavailable."}, 404
+        try:
+            raw = workspace.download(meta)
+        except workspace.StorageError:
+            return {"error": "Could not retrieve the receipt from Drive."}, 503
+        response = send_file(
+            BytesIO(raw),
+            as_attachment=True,
+            download_name=meta["name"],
+            mimetype="application/octet-stream",
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    if bill.get("void"):
+        return {"error": "Cannot attach files to a voided bill."}, 409
+    upload = request.files.get("file")
+    name = secure_filename(upload.filename or "") if upload else ""
+    ext = name.rpartition(".")[2].lower()
+    raw = upload.read(LIMIT + 1) if upload else b""
+    if ext == "jpeg":
+        ext = "jpg"
+    if ext not in ("jpg", "png", "pdf") or not valid_file(ext, raw):
+        raise BadRequest("Choose a PDF, JPG or PNG up to 5 MiB.")
+    if "." not in name or len(name) > 150:
+        name = "receipt." + ext
+    digest = sha256(raw).hexdigest()
+    for f in files:
+        if f["digest"] == digest:
+            return {"id": f["id"]}
+    if len(files) >= 20:
+        return {"error": "This bill already has 20 attachments."}, 409
+    try:
+        meta = workspace.upload(key + "-" + name, raw)
+    except workspace.StorageError:
+        return {
+            "error": "Could not upload to Google Drive. Check the Workspace connection and retry."
+        }, 503
+    meta.update(
+        id=uuid4().hex,
+        name=name,
+        size=len(raw),
+        uploadedAt=utc_now_iso(),
+        by=user["uid"],
+        role=user["role"],
+    )
+    try:
+        ref.update(
+            {"receipts": [*files, meta]},
+            option=fs.db.write_option(last_update_time=snap.update_time),
+        )
+    except FailedPrecondition:
+        batch = fs.db.batch()
+        queue_trash(batch, meta)
+        batch.commit()
+        return {"error": "The bill changed. Refresh and retry the upload."}, 409
+    return {"id": meta["id"]}, 201

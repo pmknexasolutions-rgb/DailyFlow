@@ -1,3 +1,4 @@
+import { Receipts, ReceiptField, attach, validateReceipt } from "./Receipts";
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { RefreshCw, Plus, X } from "lucide-react";
@@ -377,6 +378,7 @@ function Register({ page, section }) {
                           )}
                         </div>
                       ))}
+                    {r.kind === "bill" && <Receipts row={r} load={load} />}
                     {r.void ? (
                       <small>Voided{admin && " · " + r.void.reason}</small>
                     ) : (
@@ -428,6 +430,7 @@ function Register({ page, section }) {
             )}
             {form && (
               <Editor
+                showUploadError={setError}
                 {...{
                   form,
                   admin,
@@ -449,6 +452,7 @@ function Register({ page, section }) {
   );
 }
 function Editor({
+  showUploadError,
   form,
   admin,
   url,
@@ -474,16 +478,45 @@ function Editor({
     e.preventDefault();
     if (saving) return;
     const values = Object.fromEntries(new FormData(e.currentTarget));
+    const file = values.receipt;
+    delete values.receipt;
+    const hasFile = !!file?.name;
+    if (hasFile) {
+      try {
+        validateReceipt(file);
+      } catch (e) {
+        set(e.message);
+        return;
+      }
+    }
     save(true);
     try {
-      await api.post(books && row ? url + "/" + row.id + "/" + type : url, {
-        ...values,
-        kind: type,
-        requestId: row && !books ? row.id : requestId,
-        update,
-        previous: row?.stage,
-        paymentId: part?.requestId,
-      });
+      const result = await api.post(
+        books && row ? url + "/" + row.id + "/" + type : url,
+        {
+          ...values,
+          kind: type,
+          requestId: row && !books ? row.id : requestId,
+          update,
+          previous: row?.stage,
+          paymentId: part?.requestId,
+        },
+      );
+      if (hasFile) {
+        try {
+          await attach(row?.id || result.data.id, file);
+        } catch (e) {
+          close();
+          await load();
+          showUploadError(
+            (payment ? "Payment" : "Bill") +
+              " saved. Receipt upload failed. " +
+              (e.response?.data?.error ||
+                "Use Upload receipt on the bill to retry."),
+          );
+          return;
+        }
+      }
       close();
       load();
     } catch (e) {
@@ -584,6 +617,9 @@ function Editor({
                   min: row?.date,
                 })}
               </>
+            )}
+            {(type === "bill" || (payment && row?.kind === "bill")) && (
+              <ReceiptField />
             )}
             {!books &&
               (page === "support" && !update ? (

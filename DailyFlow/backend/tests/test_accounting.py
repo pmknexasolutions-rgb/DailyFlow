@@ -144,3 +144,58 @@ def test_member_submissions(client):
     rows = client.get(mine, headers=member).json["items"]
     assert {r["kind"] for r in rows} == {"invoice", "bill"}
     assert len(rows) == 2 and all(r["payments"] == [{"amount": 1250}] for r in rows)
+
+
+def test_receipt_access(client, monkeypatch):
+    from app.routes import workspace
+    from hashlib import sha256
+    from io import BytesIO
+
+    store = {}
+
+    def upload(name, data):
+        key = str(len(store))
+        store[key] = data
+        return dict(driveId=key, digest=sha256(data).hexdigest())
+
+    monkeypatch.setattr(workspace, "upload", upload)
+    monkeypatch.setattr(workspace, "download", lambda meta: store[meta["driveId"]])
+    other = auth_header("token-member-2")
+    key = client.post(url + "/mine", headers=member, json=dict(item, kind="bill")).json[
+        "id"
+    ]
+    path = url + "/" + key + "/receipts"
+    raw = b"%PDF-1.4\nTest"
+
+    def post(headers, data=raw, name="bill.pdf", route=path):
+        return client.post(route, headers=headers, data={"file": (BytesIO(data), name)})
+
+    assert post({}).status_code == 401
+    assert post(other).status_code == 404
+    assert post(member, b"bad").status_code == 400
+    assert post(member, raw + b"a" * (5 * 1024**2)).status_code == 400
+    assert post(member, raw, "test.html").status_code == 400
+    assert post(member).status_code == 201
+    receipt = post(member)
+    assert receipt.status_code == 200 and len(store) == 1
+    link = path + "/" + receipt.json["id"]
+    assert client.get(link, headers=other).status_code == 404
+    for actor in (member, admin):
+        result = client.get(link, headers=actor)
+        assert (
+            result.data == raw and "attachment" in result.headers["Content-Disposition"]
+        )
+    assert post(admin, b"\xff\xd8\xfftest", "image.jpeg").status_code == 201
+    for route, actor in [(url, admin), (url + "/mine", member)]:
+        bill = client.get(route, headers=actor).json["items"][0]
+        assert len(bill["receipts"]) == 2 and bill["payments"] == []
+        assert "driveId" not in str(bill)
+    inv = client.post(url, headers=admin, json=item).json["id"]
+    assert post(admin, route=url + "/" + inv + "/receipts").status_code == 404
+    assert (
+        client.post(
+            url + "/" + key + "/void", headers=admin, json={"reason": "Test"}
+        ).status_code
+        == 200
+    )
+    assert post(admin).status_code == 409
