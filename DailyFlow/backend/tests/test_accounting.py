@@ -107,3 +107,40 @@ def test_registers(client):
                 == 201
             )
             assert len(client.get(path, headers=member).json["items"]) == 1
+
+
+def test_member_submissions(client):
+    mine = url + "/mine"
+    assert client.get(mine).status_code == 401
+    for kind in ("income", "expense", "asset"):
+        assert (
+            client.post(mine, headers=member, json=dict(item, kind=kind)).status_code
+            == 403
+        )
+    for kind in ("invoice", "bill"):
+        data = dict(item, kind=kind, by="mem-2", payments=[{"amount": 1}])
+        response = client.post(mine, headers=member, json=data)
+        assert response.status_code == 201
+        assert client.post(mine, headers=member, json=data).status_code == 200
+        path = url + "/" + response.json["id"]
+        for action in ("payment", "void"):
+            assert (
+                client.post(path + "/" + action, headers=member, json=data).status_code
+                == 403
+            )
+        payment = dict(item, amount="12.50", note="admin only")
+        assert (
+            client.post(path + "/payment", headers=admin, json=payment).status_code
+            == 200
+        )
+    assert client.get(mine, headers=auth_header("token-member-2")).json["items"] == []
+    assert (
+        client.post(url, headers=admin, json=dict(item, number="other")).status_code
+        == 201
+    )
+    all_rows = client.get(url, headers=admin).json["items"]
+    assert len(all_rows) == 3
+    assert sum(r["by"] == "mem-1" for r in all_rows) == 2
+    rows = client.get(mine, headers=member).json["items"]
+    assert {r["kind"] for r in rows} == {"invoice", "bill"}
+    assert len(rows) == 2 and all(r["payments"] == [{"amount": 1250}] for r in rows)

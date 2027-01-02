@@ -71,20 +71,31 @@ function Settings() {
     </DashboardLayout>
   );
 }
-export function Business() {
+export function Business({ documentSection }) {
+  const { user } = useAuth();
   const page = useLocation().pathname.split("/")[1],
-    { section } = useParams();
+    section = useParams().section || documentSection;
   if (page === "settings") return <Settings />;
   if (page === "accounting" && !Object.hasOwn(accounts, section))
     return <Navigate to="/accounting/reports" replace />;
-  return <Register key={page + section} page={page} section={section} />;
+  return (
+    <Register
+      key={[user.uid, user.role, page, section].join("/")}
+      page={page}
+      section={section}
+    />
+  );
 }
 function Register({ page, section }) {
   const { user } = useAuth(),
     admin = user.role === "admin",
     books = page === "accounting";
   const [title, kind, detail, label] = modules[page] || [accounts[section]];
-  const url = books ? "/accounting" : "/operations/" + page;
+  const url = books
+    ? admin
+      ? "/accounting"
+      : "/accounting/mine"
+    : "/operations/" + page;
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -203,6 +214,12 @@ function Register({ page, section }) {
                 ))}
               </div>
             </div>
+            {documents && !admin && (
+              <small>
+                Only your submissions are shown. An admin can record payments or
+                correct an entry.
+              </small>
+            )}
             {reports ? (
               <Reports items={items} month={month} />
             ) : (
@@ -339,31 +356,32 @@ function Register({ page, section }) {
                         )}
                       </div>
                     )}
-                    {r.payments?.map((p) => (
-                      <div
-                        key={p.requestId}
-                        className="barline border-t border-slate-100 py-2"
-                      >
-                        <span>
-                          {p.date} · {money(p.amount)} {p.note}
-                        </span>
-                        {p.void ? (
-                          <small>Void · {p.void.reason}</small>
-                        ) : (
-                          <button
-                            className="minor"
-                            onClick={() => start("void", r, p)}
-                          >
-                            Void payment
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                    {admin &&
+                      r.payments?.map((p) => (
+                        <div
+                          key={p.requestId}
+                          className="barline border-t border-slate-100 py-2"
+                        >
+                          <span>
+                            {p.date} · {money(p.amount)} {p.note}
+                          </span>
+                          {p.void ? (
+                            <small>Void · {p.void.reason}</small>
+                          ) : (
+                            <button
+                              className="minor"
+                              onClick={() => start("void", r, p)}
+                            >
+                              Void payment
+                            </button>
+                          )}
+                        </div>
+                      ))}
                     {r.void ? (
-                      <small>Voided · {r.void.reason}</small>
+                      <small>Voided{admin && " · " + r.void.reason}</small>
                     ) : (
                       <div className="barline mt-3">
-                        {r.payments && balance(r) > 0 && (
+                        {admin && r.payments && balance(r) > 0 && (
                           <button
                             className="primary"
                             onClick={() => start("payment", r)}
@@ -384,14 +402,16 @@ function Register({ page, section }) {
                             Print {r.kind}
                           </button>
                         )}
-                        {books && !r.payments?.some((p) => !p.void) && (
-                          <button
-                            className="minor"
-                            onClick={() => start("void", r)}
-                          >
-                            Void entry
-                          </button>
-                        )}
+                        {admin &&
+                          books &&
+                          !r.payments?.some((p) => !p.void) && (
+                            <button
+                              className="minor"
+                              onClick={() => start("void", r)}
+                            >
+                              Void entry
+                            </button>
+                          )}
                         {!books && admin && page !== "stock" && (
                           <button
                             className="minor"

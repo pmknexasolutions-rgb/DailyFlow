@@ -26,6 +26,10 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {["payables", "receivables"].map(section => (
+            <Route key={section} path={"/accounting/" + section}
+              element={<ProtectedRoute><Business documentSection={section} /></ProtectedRoute>} />
+          ))}
           {["accounting/:section","buying","selling","stock","manufacturing","quality","support","settings"].map(path=><Route key={path} path={"/"+path} element={<ProtectedRoute allowedRole={["settings","support"].includes(path)?undefined:"admin"}><Business/></ProtectedRoute>}/>)}
           {["requests","showcase","directory"].map(section => <Route key={section} path={"/"+section} element={<ProtectedRoute allowedRole={section==="directory" ? "admin" : undefined}><Company key={section} section={section}/></ProtectedRoute>} />)}
           <Route path="/attendance" element={<ProtectedRoute><Attendance /></ProtectedRoute>} />

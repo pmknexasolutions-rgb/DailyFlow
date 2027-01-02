@@ -42,6 +42,19 @@ function useModules() {
         ...(admin ? [["Directory", "/directory"]] : []),
       ],
     ],
+    ...(user.role === "member"
+      ? [
+          [
+            "Accounting",
+            Wallet,
+            "/accounting/payables",
+            [
+              ["Payables", "/accounting/payables"],
+              ["Receivables", "/accounting/receivables"],
+            ],
+          ],
+        ]
+      : []),
     ...(business
       ? [
           [

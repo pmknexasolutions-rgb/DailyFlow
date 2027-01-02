@@ -95,7 +95,7 @@ def same(a, b):
 @require_auth
 def books():
     if not authorized():
-        return {"error": "Accounting is available to admins only."}, 403
+        return {"error": "Administrator access required."}, 403
     col = fs.db.collection("accounting")
     if request.method == "GET":
         records = [dict(s.to_dict(), id=s.id) for s in col.stream()]
@@ -104,7 +104,61 @@ def books():
                 records, key=lambda r: (r["date"], r["createdAt"]), reverse=True
             )
         }
-    kind = text("kind", 10)
+    return create_record(text("kind", 10))
+
+
+@accounting.route("/mine", methods=["GET", "POST"])
+@require_auth
+def submissions():
+    user = g.current_user
+    if user.get("role") != "member" or user.get("removedAt"):
+        return {"error": "Active member account required."}, 403
+    allowed = ("invoice", "bill")
+    if request.method == "POST":
+        kind = text("kind", 10)
+        if kind not in allowed:
+            return {"error": "Members can only add bills and invoices."}, 403
+        return create_record(kind)
+
+    records = []
+    for snap in fs.db.collection("accounting").where("by", "==", user["uid"]).stream():
+        row = snap.to_dict()
+        if row["kind"] not in allowed:
+            continue
+        # Show settlement totals without disclosing admin payment notes or audit data.
+        view = {
+            k: row[k]
+            for k in (
+                "kind",
+                "title",
+                "amount",
+                "number",
+                "client",
+                "date",
+                "due",
+                "note",
+                "category",
+                "createdAt",
+            )
+            if k in row
+        }
+        view.update(
+            id=snap.id,
+            void=bool(row.get("void")),
+            payments=[
+                {"amount": p["amount"]} for p in row["payments"] if not p.get("void")
+            ],
+        )
+        records.append(view)
+    return {
+        "items": sorted(
+            records, key=lambda r: (r["date"], r["createdAt"]), reverse=True
+        )
+    }
+
+
+def create_record(kind):
+    col = fs.db.collection("accounting")
     if kind not in ("income", "expense", "invoice", "bill", "asset"):
         raise BadRequest("Choose a valid entry type.")
     item = dict(entry(), kind=kind, title=text("title", 120))
@@ -146,7 +200,7 @@ def books():
 @require_auth
 def amend(key, operation):
     if not authorized():
-        return {"error": "Accounting is available to admins only."}, 403
+        return {"error": "Administrator access required."}, 403
     ref = fs.db.collection("accounting").document(key)
     snap = ref.get()
     record = snap.to_dict()
