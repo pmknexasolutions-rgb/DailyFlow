@@ -129,6 +129,16 @@ def test_member_submissions(client):
                 == 403
             )
         payment = dict(item, amount="12.50", note="admin only")
+        if kind == "bill":
+            assert (
+                client.post(path + "/payment", headers=admin, json=payment).status_code
+                == 409
+            )
+            assert (
+                client.post(path + "/approve", headers=admin, json={}).status_code
+                == 200
+            )
+            payment.update(method="Cash")
         assert (
             client.post(path + "/payment", headers=admin, json=payment).status_code
             == 200
@@ -143,7 +153,10 @@ def test_member_submissions(client):
     assert sum(r["by"] == "mem-1" for r in all_rows) == 2
     rows = client.get(mine, headers=member).json["items"]
     assert {r["kind"] for r in rows} == {"invoice", "bill"}
-    assert len(rows) == 2 and all(r["payments"] == [{"amount": 1250}] for r in rows)
+    assert len(rows) == 2 and all(
+        r["payments"][0]["amount"] == 1250 and "note" not in r["payments"][0]
+        for r in rows
+    )
 
 
 def test_receipt_access(client, monkeypatch):
@@ -199,3 +212,98 @@ def test_receipt_access(client, monkeypatch):
         == 200
     )
     assert post(admin).status_code == 409
+
+
+def test_claim_lifecycle(client, monkeypatch):
+    from app.services import claims
+
+    sent = []
+    monkeypatch.setattr(
+        claims.mail, "send_notification", lambda *args: sent.append(args) or "Submitted"
+    )
+    other = auth_header("token-admin-2")
+
+    def submit(number):
+        response = client.post(
+            url + "/mine",
+            headers=member,
+            json=dict(
+                item,
+                kind="bill",
+                number=number,
+                upi="test@bank",
+                claimName="Someone else",
+                decision="Approved",
+            ),
+        )
+        assert response.status_code == 201
+        return url + "/" + response.json["id"]
+
+    def current():
+        return client.get(url + "/mine", headers=member).json["items"][0]
+
+    path = submit("A")
+    assert current()["claimStatus"] == "Pending"
+    assert current()["claimName"] != "Someone else"
+    assert sent[-1][0] == claims.MANAGER and "test@bank" not in str(sent)
+    assert "upi" not in client.get(url, headers=other).json["items"][0]
+    assert client.post(path + "/approve", headers=other, json={}).status_code == 403
+    assert client.post(path + "/reject", headers=admin, json={}).status_code == 400
+    assert (
+        client.post(
+            path + "/reject", headers=admin, json={"reason": "Duplicate"}
+        ).status_code
+        == 200
+    )
+    assert current()["reason"] == "Duplicate" and current()["claimStatus"] == "Rejected"
+    assert client.post(path + "/approve", headers=admin, json={}).status_code == 409
+    assert client.post(path + "/payment", headers=admin, json=item).status_code == 409
+    path = submit("B")
+    assert client.post(path + "/approve", headers=admin, json={}).status_code == 200
+    assert current()["claimStatus"] == "Approved"
+    assert sent[-1][0] == "member1@gmrit.edu.in"
+
+    def pay(**kw):
+        return client.post(
+            path + "/payment", headers=admin, json=dict(item, **kw)
+        ).status_code
+
+    assert pay(method="Bank transfer") == 400
+    assert pay(method="UPI", transaction="p1", amount="100") == 200
+    assert current()["claimStatus"] == "Partially paid"
+    assert pay(method="UPI", transaction="p1", amount="100", requestId="b" * 32) == 409
+    assert pay(method="Cash", amount="400.26", requestId="b" * 32) == 400
+    assert pay(method="Cash", amount="400.25", requestId="b" * 32) == 200
+    overview = url + "/reimbursements"
+    assert client.get(overview, headers=other).status_code == 403
+    assert client.get(overview, headers=member).status_code == 403
+    totals = client.get(overview, headers=admin).json["items"]
+    assert sum(r["amount"] for r in totals if r["decision"] == "Approved") == 50025
+    assert "test@bank" not in str(totals)
+    assert current()["claimStatus"] == "Completed" and "Completed" in sent[-1][1]
+    assert (
+        client.post(
+            path + "/void",
+            headers=admin,
+            json=dict(paymentId="b" * 32, reason="Correction"),
+        ).status_code
+        == 200
+    )
+    assert current()["claimStatus"] == "Partially paid"
+
+
+def test_claim_mail_worker(client, monkeypatch):
+    from app.routes import company
+    from app.services import claims
+
+    monkeypatch.setattr(claims.mail, "send_notification", lambda *args: "Queued")
+    monkeypatch.setattr(company, "authorize_worker", lambda *args: True)
+    client.post(url + "/mine", headers=member, json=dict(item, kind="bill"))
+
+    def worker(action, **kwargs):
+        return client.post("/api/mail/worker", json=dict(action=action, **kwargs)).json
+
+    job = worker("poll")["jobs"][0]
+    assert job["to"] == claims.MANAGER
+    assert worker("sent", id=job["id"])["ok"]
+    assert not worker("poll")["jobs"]

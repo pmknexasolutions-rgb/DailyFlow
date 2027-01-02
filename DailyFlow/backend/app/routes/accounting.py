@@ -7,6 +7,8 @@ from flask import Blueprint, g, request
 from google.api_core.exceptions import AlreadyExists
 from werkzeug.exceptions import BadRequest
 
+from app.routes.company import manager
+from app.services import claims
 from app.middleware.auth_middleware import require_auth
 from app.services.firebase_service import firebase_service as fs, utc_now_iso
 
@@ -100,12 +102,17 @@ def books():
     if request.method == "GET":
         records = [dict(s.to_dict(), id=s.id) for s in col.stream()]
         for row in records:
+            if row.get("claimName"):
+                row["claimStatus"] = claims.status(row)
+                if not manager():
+                    row.pop("upi", None)
             if "receipts" in row:
                 row["receipts"] = receipt_list(row)
         return {
+            "canReview": manager(),
             "items": sorted(
                 records, key=lambda r: (r["date"], r["createdAt"]), reverse=True
-            )
+            ),
         }
     return create_record(text("kind", 10))
 
@@ -153,6 +160,19 @@ def submissions():
                 {"amount": p["amount"]} for p in row["payments"] if not p.get("void")
             ],
         )
+        if row.get("claimName"):
+            view.update(
+                claimName=row["claimName"],
+                claimStatus=claims.status(row),
+                decision=row["decision"],
+                upi=row["upi"],
+                reason=row.get("reason", ""),
+            )
+            view["payments"] = [
+                {k: p[k] for k in ("amount", "date", "method", "transaction")}
+                for p in row["payments"]
+                if not p.get("void")
+            ]
         records.append(view)
     return {
         "items": sorted(
@@ -187,16 +207,32 @@ def create_record(kind):
         )
         if item["due"] < item["date"]:
             raise BadRequest("Payment cannot be due before the invoice date.")
+    if kind == "bill" and not authorized():
+        upi = text("upi", 100, False)
+        if upi and not re.fullmatch(r"[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+", upi):
+            raise BadRequest(
+                "Check your UPI ID or leave it blank for bank transfer or cash."
+            )
+        user = g.current_user
+        item.update(
+            claimName=user.get("name") or user["email"],
+            claimEmail=user["email"],
+            upi=upi,
+        )
     ref = col.document(key)
     previous = ref.get().to_dict()
     if previous:
         if same(previous, item):
             return {"id": key}
         return {"error": "This reference already exists. Check your records."}, 409
+    if item.get("claimName"):
+        item.update(decision="Pending", **claims.notification())
     try:
         ref.create(item)
     except AlreadyExists:
         return {"error": "This reference was just saved. Refresh first."}, 409
+    if item.get("claimName"):
+        claims.deliver(ref, item)
     return {"id": key}, 201
 
 
@@ -208,20 +244,58 @@ def amend(key, operation):
     ref = fs.db.collection("accounting").document(key)
     snap = ref.get()
     record = snap.to_dict()
-    if not record or operation not in ("payment", "void"):
+    claim = bool(record and record.get("claimName"))
+    if claim and (not manager() or record["by"] == g.current_user["uid"]):
+        return {
+            "error": "Only the designated manager can review or settle this claim."
+        }, 403
+    if claim and operation == "retry":
+        if record["claimMail"] in ("Queued", "Submitted"):
+            return {"error": "Email already accepted."}, 409
+        return {"mail": claims.deliver(ref, record)}
+    if not record or operation not in (
+        ("payment", "void", "approve", "reject") if claim else ("payment", "void")
+    ):
         return {"error": "Unknown record."}, 404
     if record.get("void"):
         return {"error": "This record was already voided."}, 409
     payments = record.get("payments", [])
-    if operation == "payment":
+    if operation in ("approve", "reject"):
+        if record["decision"] != "Pending":
+            return {"error": "This claim already has a decision."}, 409
+        patch = dict(
+            decision="Approved" if operation == "approve" else "Rejected",
+            reason=text("reason", 250) if operation == "reject" else "",
+            decidedBy=g.current_user["uid"],
+            decidedAt=utc_now_iso(),
+        )
+    elif operation == "payment":
+        if claim and record["decision"] != "Approved":
+            return {"error": "Approve the claim before recording a payment."}, 409
         if record["kind"] not in ("invoice", "bill"):
             raise BadRequest("Choose an invoice or bill.")
         payment = entry()
+        if claim:
+            method = text("method", 20)
+            if method not in ("UPI", "Bank transfer", "Cash"):
+                raise BadRequest("Choose a payment method.")
+            transaction = text("transaction", 80, method != "Cash")
+            payment.update(method=method, transaction=transaction)
         for old in payments:
             if old["requestId"] == payment["requestId"]:
                 if same(old, payment):
                     return {"id": key}
                 return {"error": "Payment reference already used."}, 409
+        if (
+            claim
+            and transaction
+            and any(
+                not p.get("void")
+                and p["transaction"].casefold() == transaction.casefold()
+                for p in payments
+            )
+        ):
+            return {"error": "Transaction already recorded for this claim."}, 409
         paid = sum(p["amount"] for p in payments if not p.get("void"))
         if (
             payment["date"] < record["date"]
@@ -244,7 +318,11 @@ def amend(key, operation):
             if any(not p.get("void") for p in payments):
                 return {"error": "Void its payments before voiding this document."}, 409
             patch = {"void": audit}
+    if claim:
+        patch.update(claims.notification())
     ref.update(patch, option=fs.db.write_option(last_update_time=snap.update_time))
+    if claim:
+        claims.deliver(ref, {**record, **patch})
     return {"id": key}
 
 
@@ -341,3 +419,23 @@ def receipts(key, receipt_id=None):
         batch.commit()
         return {"error": "The bill changed. Refresh and retry the upload."}, 409
     return {"id": meta["id"]}, 201
+
+
+@accounting.get("/reimbursements")
+@require_auth
+def reimbursement_overview():
+    if not authorized() or not manager():
+        return {"error": "Manager access required."}, 403
+    rows = []
+    for snap in fs.db.collection("accounting").where("kind", "==", "bill").stream():
+        row = snap.to_dict()
+        if row.get("claimName") and not row.get("void"):
+            rows.append(
+                dict(
+                    claimStatus=claims.status(row),
+                    decision=row["decision"],
+                    amount=row["amount"],
+                    payments=[{"amount": claims.paid(row)}],
+                )
+            )
+    return {"items": rows}

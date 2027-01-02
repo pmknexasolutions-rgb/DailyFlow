@@ -306,6 +306,7 @@ def mail_worker():
         abort(403)
     if action == "install":
         return {"connected": True}
+    from app.services import claims
     records = collection("leave_requests")
     if action == "poll":
         jobs = []
@@ -323,10 +324,13 @@ def mail_worker():
             jobs.append(dict(id=mail_job(record,doc.id), to=to, subject=subject, text=text))
             if len(jobs) == 10:
                 break
+        jobs.extend(claims.queued(10-len(jobs)))
         return {"jobs": jobs}
     if action not in ("sent", "failed"):
         abort(400)
     job = field("id", 90)
+    if re.fullmatch("claim-[a-f0-9]{32}",job):
+        return claims.acknowledge(job,action)
     key = job.partition("-")[0]
     if not re.fullmatch("[a-f0-9]{32}", key):
         abort(400)

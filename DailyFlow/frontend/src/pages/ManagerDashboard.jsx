@@ -1,3 +1,4 @@
+import { ManagerClaims } from "./Claims";
 import {Launchpad} from "../components/Modules";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -157,6 +158,7 @@ export function ManagerDashboard() {
       }
     >
       <Launchpad />
+      <ManagerClaims />
       <TeamOverview />
       {error && (
         <div className="mb-6 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">

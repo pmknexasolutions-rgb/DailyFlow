@@ -1,3 +1,4 @@
+import { ClaimInfo, ClaimSummary } from "./Claims";
 import { Receipts, ReceiptField, attach, validateReceipt } from "./Receipts";
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
@@ -127,25 +128,30 @@ function Register({ page, section }) {
     ? items.filter((r) => actions[section].includes(r.kind))
     : items;
   const active = rows.filter((r) => !r.void);
+  const vendorRows = active.filter((r) => !r.claimStatus);
+  const canManage = (r) => admin && (!r.claimStatus || data?.canReview);
   const documents = ["payables", "receivables"].includes(section);
   const stats = transactions ? summary(cash(items), month) : null;
   const state = (r) =>
     r.void
       ? "Void"
-      : r.payments
-        ? balance(r) === 0
-          ? "Paid"
-          : r.due < today()
-            ? "Overdue"
-            : balance(r) < r.amount
-              ? "Partial"
-              : "Unpaid"
-        : r.stage || r.kind;
+      : r.claimStatus ||
+        (r.payments
+          ? balance(r) === 0
+            ? "Paid"
+            : r.due < today()
+              ? "Overdue"
+              : balance(r) < r.amount
+                ? "Partial"
+                : "Unpaid"
+          : r.stage || r.kind);
   const visible = rows.filter(
     (r) =>
       (!filter || state(r) === filter) &&
       [
         r.title,
+        r.claimName,
+        r.claimEmail,
         r.number,
         r.client,
         r.detail,
@@ -200,7 +206,7 @@ function Register({ page, section }) {
                   {books
                     ? {
                         assets: "Asset register",
-                        payables: "Vendor bills",
+                        payables: "Bills & claims",
                         receivables: "Client invoices",
                       }[section]
                     : kind + "s"}{" "}
@@ -225,22 +231,27 @@ function Register({ page, section }) {
               <Reports items={items} month={month} />
             ) : (
               <>
-                {documents && (
-                  <article className="barline">
-                    <strong>
-                      Outstanding ·{" "}
-                      {money(active.reduce((n, r) => n + balance(r), 0))}
-                    </strong>
-                    <span>
-                      Overdue ·{" "}
-                      {money(
-                        active
-                          .filter((r) => r.due < today())
-                          .reduce((n, r) => n + balance(r), 0),
-                      )}
-                    </span>
-                  </article>
-                )}
+                {section === "payables" && <ClaimSummary rows={active} />}
+                {documents &&
+                  (section !== "payables" || vendorRows.length > 0) && (
+                    <article className="barline">
+                      <strong>
+                        {section === "payables"
+                          ? "Other bills outstanding"
+                          : "Outstanding"}{" "}
+                        ·{" "}
+                        {money(vendorRows.reduce((n, r) => n + balance(r), 0))}
+                      </strong>
+                      <span>
+                        Overdue ·{" "}
+                        {money(
+                          vendorRows
+                            .filter((r) => r.due < today())
+                            .reduce((n, r) => n + balance(r), 0),
+                        )}
+                      </span>
+                    </article>
+                  )}
                 {transactions && (
                   <article>
                     <div className="barline">
@@ -329,7 +340,33 @@ function Register({ page, section }) {
                         {r.number && r.number + " · "}
                         {r.title}
                       </h2>
-                      <span className="tag">{state(r)}</span>
+                      <span
+                        className="tag"
+                        style={
+                          r.claimStatus
+                            ? {
+                                Pending: {
+                                  background: "#fff3d6",
+                                  color: "#865200",
+                                },
+                                Rejected: {
+                                  background: "#ffe7e9",
+                                  color: "#a61b34",
+                                },
+                                Approved: {
+                                  background: "#e3f0ff",
+                                  color: "#0755ae",
+                                },
+                                "Partially paid": {
+                                  background: "#ffedd5",
+                                  color: "#9a3412",
+                                },
+                              }[state(r)]
+                            : undefined
+                        }
+                      >
+                        {state(r)}
+                      </span>
                     </div>
                     <p className="my-2">
                       {[
@@ -340,11 +377,18 @@ function Register({ page, section }) {
                         r.quantity && "Qty " + r.quantity,
                         r.category,
                         r.custodian,
-                        r.due && "Due " + r.due,
+                        !r.claimStatus && r.due && "Due " + r.due,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
+                    {r.claimStatus && (
+                      <ClaimInfo
+                        row={r}
+                        review={data.canReview}
+                        start={start}
+                      />
+                    )}
                     <p className="whitespace-pre-wrap">{r.note}</p>
                     {r.response && (
                       <p className="mt-2">Update · {r.response}</p>
@@ -352,29 +396,34 @@ function Register({ page, section }) {
                     {r.amount && (
                       <div className="barline my-3">
                         <b>{money(r.amount)}</b>
-                        {r.payments && !r.void && (
-                          <strong>Balance {money(balance(r))}</strong>
-                        )}
+                        {r.payments &&
+                          !r.void &&
+                          (!r.claimStatus || r.decision === "Approved") && (
+                            <strong>Balance {money(balance(r))}</strong>
+                          )}
                       </div>
                     )}
-                    {admin &&
-                      r.payments?.map((p) => (
+                    {(admin || r.claimStatus) &&
+                      r.payments?.map((p, i) => (
                         <div
-                          key={p.requestId}
+                          key={p.requestId || i}
                           className="barline border-t border-slate-100 py-2"
                         >
                           <span>
-                            {p.date} · {money(p.amount)} {p.note}
+                            {p.date} · {money(p.amount)} {p.method}{" "}
+                            {p.transaction} {p.note}
                           </span>
                           {p.void ? (
                             <small>Void · {p.void.reason}</small>
                           ) : (
-                            <button
-                              className="minor"
-                              onClick={() => start("void", r, p)}
-                            >
-                              Void payment
-                            </button>
+                            canManage(r) && (
+                              <button
+                                className="minor"
+                                onClick={() => start("void", r, p)}
+                              >
+                                Void payment
+                              </button>
+                            )
                           )}
                         </div>
                       ))}
@@ -383,14 +432,19 @@ function Register({ page, section }) {
                       <small>Voided{admin && " · " + r.void.reason}</small>
                     ) : (
                       <div className="barline mt-3">
-                        {admin && r.payments && balance(r) > 0 && (
-                          <button
-                            className="primary"
-                            onClick={() => start("payment", r)}
-                          >
-                            Record payment
-                          </button>
-                        )}
+                        {canManage(r) &&
+                          (!r.claimStatus || r.decision === "Approved") &&
+                          r.payments &&
+                          balance(r) > 0 && (
+                            <button
+                              className="primary"
+                              onClick={() => start("payment", r)}
+                            >
+                              {r.claimStatus
+                                ? "Record reimbursement"
+                                : "Record payment"}
+                            </button>
+                          )}
                         {r.payments && (
                           <button
                             className="minor"
@@ -404,7 +458,7 @@ function Register({ page, section }) {
                             Print {r.kind}
                           </button>
                         )}
-                        {admin &&
+                        {canManage(r) &&
                           books &&
                           !r.payments?.some((p) => !p.void) && (
                             <button
@@ -471,6 +525,10 @@ function Editor({
   useEffect(() => {
     dialog.current.showModal();
   }, []);
+  const [method, setMethod] = useState("UPI");
+  const decision = ["approve", "reject", "retry"].includes(type);
+  const claimPayment = type === "payment" && row?.claimStatus;
+  const memberBill = type === "bill" && !admin;
   const update = type === "update",
     payment = type === "payment",
     voiding = type === "void";
@@ -495,6 +553,7 @@ function Editor({
         books && row ? url + "/" + row.id + "/" + type : url,
         {
           ...values,
+          ...(memberBill ? { due: values.date } : {}),
           kind: type,
           requestId: row && !books ? row.id : requestId,
           update,
@@ -541,13 +600,23 @@ function Editor({
       <form onSubmit={submit}>
         <div className="barline">
           <h2>
-            {voiding
-              ? "Void " + (part ? "payment" : "entry")
-              : update
-                ? "Update status"
-                : payment
-                  ? "Record payment"
-                  : "Add " + type.toLowerCase()}
+            {decision
+              ? {
+                  approve: "Approve claim",
+                  reject: "Reject claim",
+                  retry: "Retry notification",
+                }[type]
+              : claimPayment
+                ? "Record reimbursement"
+                : memberBill
+                  ? "Add bill for reimbursement"
+                  : voiding
+                    ? "Void " + (part ? "payment" : "entry")
+                    : update
+                      ? "Update status"
+                      : payment
+                        ? "Record payment"
+                        : "Add " + type.toLowerCase()}
           </h2>
           <button
             type="button"
@@ -563,19 +632,74 @@ function Editor({
             {row.title} {payment && " · Balance " + money(balance(row))}
           </strong>
         )}
-        {voiding ? (
+        {decision ? (
+          <>
+            <p>
+              {row.claimName} · {money(row.amount)}
+            </p>
+            {type === "reject" ? (
+              field("reason", "Reason for rejection", { maxLength: 250 })
+            ) : (
+              <p>
+                {type === "approve"
+                  ? "Approve this expense for manual reimbursement? This will notify the member."
+                  : "Resubmit the latest email notification?"}
+              </p>
+            )}
+          </>
+        ) : voiding ? (
           field("reason", "Reason for voiding", { maxLength: 160 })
         ) : (
           <>
             {!update && (
               <>
+                {memberBill && (
+                  <>
+                    <p>
+                      Submit an expense you paid for the company. Your manager
+                      will review it before reimbursement.
+                    </p>
+                    {field("upi", "Your UPI ID (optional)", {
+                      required: false,
+                      maxLength: 100,
+                      placeholder: "name@bank",
+                    })}
+                  </>
+                )}
+                {claimPayment && (
+                  <>
+                    <p>
+                      Record money already paid to <b>{row.claimName}</b>.
+                      DailyFlow does not transfer money.
+                    </p>
+                    <label>
+                      Payment method
+                      <select
+                        name="method"
+                        value={method}
+                        onChange={(e) => setMethod(e.target.value)}
+                      >
+                        <option>UPI</option>
+                        <option>Bank transfer</option>
+                        <option>Cash</option>
+                      </select>
+                    </label>
+                    {field(
+                      "transaction",
+                      method === "Cash"
+                        ? "Receipt number (optional)"
+                        : "Transaction ID",
+                      { required: method !== "Cash", maxLength: 80 },
+                    )}
+                  </>
+                )}
                 {!payment && field("title", label || "Description")}
                 {detail && field("detail", detail)}
                 {["invoice", "bill"].includes(type) && (
                   <>
                     {field("client", type === "bill" ? "Vendor" : "Client")}
                     {field("number", "Reference number", { maxLength: 32 })}
-                    {field("due", "Due date", { type: "date" })}
+                    {!memberBill && field("due", "Due date", { type: "date" })}
                   </>
                 )}
                 {["expense", "bill"].includes(type) && (
@@ -608,14 +732,25 @@ function Editor({
                     type: "number",
                     step: "0.01",
                     min: "0.01",
+                    defaultValue: claimPayment
+                      ? (balance(row) / 100).toFixed(2)
+                      : undefined,
                     max: payment ? balance(row) / 100 : 9999999999.99,
                   })}
-                {field("date", "Date", {
-                  type: "date",
-                  defaultValue: today(),
-                  max: books || page === "stock" ? today() : undefined,
-                  min: row?.date,
-                })}
+                {field(
+                  "date",
+                  memberBill
+                    ? "Expense date"
+                    : payment
+                      ? "Payment date"
+                      : "Date",
+                  {
+                    type: "date",
+                    defaultValue: today(),
+                    max: books || page === "stock" ? today() : undefined,
+                    min: row?.date,
+                  },
+                )}
               </>
             )}
             {(type === "bill" || (payment && row?.kind === "bill")) && (
@@ -646,7 +781,21 @@ function Editor({
         )}
         {error && <p role="alert">{error}</p>}
         <button className="primary justify-center" disabled={saving}>
-          {saving ? "Saving…" : voiding ? "Confirm void" : "Save"}
+          {saving
+            ? "Saving…"
+            : decision
+              ? {
+                  approve: "Confirm approval",
+                  reject: "Confirm rejection",
+                  retry: "Retry email",
+                }[type]
+              : claimPayment
+                ? "Confirm payment"
+                : memberBill
+                  ? "Submit claim"
+                  : voiding
+                    ? "Confirm void"
+                    : "Save"}
         </button>
       </form>
     </dialog>
